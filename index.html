@@ -25,6 +25,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .top{display:flex;align-items:center;justify-content:center;padding:calc(18px + env(safe-area-inset-top)) 16px 8px;color:#e9e4de;font-weight:900;font-size:18px;gap:8px}
 .top i{width:10px;height:10px;border-radius:50%;background:var(--or);display:inline-block}
+.sync{text-align:center;color:#9c918a;font-size:12.5px;min-height:18px;margin-top:-2px}.sync.ok{color:#7fcf98}.sync.warn{color:#f0a43a}
 .wrap{max-width:560px;margin:12px auto 40px;padding:0 12px}
 .card{background:var(--card);border-radius:28px;padding:24px 20px 28px;position:relative}
 .card:before,.card:after{content:"";position:absolute;top:14px;width:9px;height:9px;border-radius:50%;background:#7e927a}
@@ -136,6 +137,7 @@ h3{font-size:30px;font-weight:900;margin:0;letter-spacing:-.5px}
 </head>
 <body>
 <div class="top"><i></i>차량 정비 노트</div>
+<div class="sync" id="sync" role="status"></div>
 <main class="wrap">
 <section class="card">
   <div class="gh"><h2>내 차고</h2><button class="lnk" id="editcar">이 차 정보 수정</button></div>
@@ -269,13 +271,13 @@ const DEFLISTS=()=>[{title:'차에 챙길 것',items:[]},{title:'점검·주의�
 function fixProf(p){p.records=p.records||[];p.lists=Array.isArray(p.lists)&&p.lists.length?p.lists:DEFLISTS();p.memo=typeof p.memo==='string'?p.memo:'';return p}
 const carOf=id=>cars.find(c=>c.id===id);
 const carName=c=>`${c.y} ${c.mk} ${c.md}`;
-function saveCars(){ST.set('maint:cars',cars);ST.set('maint:cur',cur)}
+function saveCars(quiet){ST.set('maint:cars',cars);ST.set('maint:cur',cur);if(!quiet)touch()}
 function load(id){
   cur=id;const c=carOf(id);key='maint:car:'+id;
   prof=ST.get(key);
-  if(!prof){prof=build(c.y,c.mk,c.md);save()}
+  if(!prof){prof=build(c.y,c.mk,c.md);save(true)}
   fixProf(prof);
-  saveCars();openK=null;editK=null;render();showForm(false);
+  saveCars(true);openK=null;editK=null;render();showForm(false);
 }
 function profOf(c){return c.id===cur?prof:ST.get('maint:car:'+c.id)}
 function urgentOf(p){
@@ -302,7 +304,7 @@ function openCarForm(mode){
   $('cm').value=c?(prof.miles==null?'':fmt(prof.miles)):'';
   f.classList.add('on');(c?$('cn'):$('cn')).focus();
 }
-function save(){ST.set(key,prof)}
+function save(quiet){ST.set(key,prof);if(!quiet)touch()}
 function left(i){if(prof.miles==null||i.last==null||!i.iv)return null;return i.last+i.iv-prof.miles}
 function status(l){if(l==null)return['none','기록 없음'];if(l<0)return['bad','지남'];if(l<=1000)return['warn','곧 교체'];return['ok','여유']}
 
@@ -395,7 +397,7 @@ $('cardel').onclick=e=>{
   const b=e.currentTarget;
   if(!b.dataset.sure){b.dataset.sure='1';b.textContent='한 번 더 누르면 삭제';return}
   const c=carOf(cur);try{localStorage.removeItem('maint:car:'+c.id)}catch(x){}
-  cars=cars.filter(x=>x.id!==c.id);openCarForm(null);load(cars[0].id);toast('차를 삭제했어요');
+  cars=cars.filter(x=>x.id!==c.id);openCarForm(null);load(cars[0].id);touch();toast('차를 삭제했어요');
 };
 $('carf').addEventListener('submit',e=>{
   e.preventDefault();
@@ -492,13 +494,53 @@ $('bkgo').onclick=async()=>{
   if(bkMode==='exp'){$('bkta').select();try{await navigator.clipboard.writeText($('bkta').value);toast('복사했어요')}catch(e){try{document.execCommand('copy');toast('복사했어요')}catch(x){toast('코드를 길게 눌러 복사하세요')}}}
   else{const m=importData($('bkta').value);toast(m);if(m.startsWith('차'))openBk(null)}
 };
+// ── 동기화: Claude 링크에서 열면 폰·컴퓨터·Claude가 같은 기록(garage/main)을 씀
+let localUpd=+(ST.get('maint:upd')||0),synced=!!ST.get('maint:synced'),dbRef=null,pushing=false,again=false,pushT=null;
+function setSync(t,c){const el=$('sync');el.textContent=t;el.className='sync'+(c?' '+c:'')}
+function touch(){localUpd=Date.now();ST.set('maint:upd',localUpd);if(dbRef){setSync('저장 중…');clearTimeout(pushT);pushT=setTimeout(push,700)}}
+function allData(){const profiles={};for(const c of cars)profiles[c.id]=c.id===cur?prof:ST.get('maint:car:'+c.id);return{app:'jeongbi',v:1,updated:localUpd,cars,profiles}}
+async function push(){
+  if(!dbRef)return;if(pushing){again=true;return}
+  pushing=true;
+  try{await dbRef.set(JSON.parse(JSON.stringify(allData())));ST.set('maint:synced',1);synced=true;setSync('동기화됨 · 폰·컴퓨터 같은 기록','ok')}
+  catch(e){setSync(e&&e.code==='quota_exceeded'?'저장 공간이 가득 찼어요':'이 기기에 저장됨 · 연결되면 다시 동기화해요','warn')}
+  pushing=false;if(again){again=false;push()}
+}
+function applyRemote(d){
+  const rc=Array.isArray(d.cars)?d.cars.filter(c=>c&&typeof c.id==='string'&&/^[\w-]{1,40}$/.test(c.id)):[];
+  if(!rc.length)return false;
+  cars=rc.map(c=>({id:c.id,y:+c.y||2019,mk:String(c.mk||''),md:String(c.md||''),nick:String(c.nick||'')}));
+  const P=d.profiles&&typeof d.profiles==='object'?d.profiles:{};
+  for(const c of cars){const p=P[c.id];ST.set('maint:car:'+c.id,p&&Array.isArray(p.items)?fixProf(JSON.parse(JSON.stringify(p))):fixProf(build(c.y,c.mk,c.md)))}
+  if(!carOf(cur))cur=cars[0].id;
+  key='maint:car:'+cur;prof=fixProf(ST.get(key));
+  localUpd=+d.updated||Date.now();ST.set('maint:upd',localUpd);ST.set('maint:synced',1);synced=true;
+  saveCars(true);render();return true;
+}
+async function startSync(){
+  if(!window.claude||typeof claude.use!=='function'){setSync('이 기기에만 저장돼요');return}
+  let db=null;try{db=await claude.use('db')}catch(e){}
+  if(!db){setSync('이 기기에만 저장돼요 · Claude에 로그인하면 동기화돼요','warn');return}
+  dbRef=db.doc('garage/main');setSync('동기화 확인 중…');
+  const tm=setTimeout(()=>setSync('연결이 느려요 · 이 기기 기록을 보여주고 있어요','warn'),10000);
+  dbRef.onSnapshot(snap=>{
+    if(snap.metadata&&snap.metadata.hasPendingWrites)return;
+    if(!snap.metadata||!snap.metadata.fromCache)clearTimeout(tm);
+    if(!snap.exists){if(!snap.metadata||!snap.metadata.fromCache)push();return}
+    const d=snap.data()||{},ru=+d.updated||0;
+    if(!synced||ru>localUpd){if(applyRemote(d)&&!(snap.metadata&&snap.metadata.fromCache))setSync('동기화됨 · 폰·컴퓨터 같은 기록','ok')}
+    else if(ru<localUpd)push();
+    else setSync('동기화됨 · 폰·컴퓨터 같은 기록','ok');
+  },e=>{clearTimeout(tm);setSync('이 기기에 저장됨 · 동기화가 끊겼어요 (새로고침하면 다시 연결)','warn')});
+}
 cars=ST.get('maint:cars')||[];
 if(!cars.length){
   cars=[{id:'demo1',y:2019,mk:'포드',md:'트랜짓 150',nick:'트랜짓'}];
-  key='maint:car:demo1';prof=build(2019,'포드','트랜짓 150');prof.miles=229095;prof.items[0].last=225595;save();
+  key='maint:car:demo1';prof=build(2019,'포드','트랜짓 150');prof.miles=229095;prof.items[0].last=225595;save(true);
 }
 cur=carOf(ST.get('maint:cur'))?ST.get('maint:cur'):cars[0].id;
 load(cur);
+startSync();
 }
 </script>
 <script>try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')}catch(e){}</script>
