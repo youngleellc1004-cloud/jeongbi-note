@@ -174,7 +174,9 @@ function renderHist(){$('hist').innerHTML=hist.length?hist.map(card).join(''):'<
 
 async function run(){
   const text=$('txt').value.trim();if(!text){toast('로드 정보를 붙여넣어 주세요');return}
-  const loads=splitLoads(text).map(t=>findPlaces(t)).filter(p=>p.length);
+  // 한 덩어리에 도시가 3개 이상이면 (목록 화면 캡처 등) 픽업→배달 두 개씩 묶어 각각 로드로 봄
+  const loads=[];
+  for(const t of splitLoads(text)){const ps=findPlaces(t);if(!ps.length)continue;if(ps.length<=2)loads.push(ps);else for(let i=0;i<ps.length;i+=2)loads.push(ps.slice(i,i+2))}
   if(!loads.length){$('res').innerHTML='<p class="err">도시나 우편번호를 찾지 못했어요. "Dallas, TX"나 "75201"처럼 적어 주세요.</p>';return}
   const rows=loads.map(p=>({pick:p[0].label,pq:p[0].q,drop:p[1]?p[1].label:null,dq:p[1]?p[1].q:null,d:null,trip:null,err:null}));
   const show=()=>{$('res').innerHTML=rows.map(card).join('')};show();
