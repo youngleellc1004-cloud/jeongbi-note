@@ -153,6 +153,16 @@ dt{color:#9c918a}dd{margin:0;overflow-wrap:anywhere}
 .qr img{width:100%;aspect-ratio:1;border-radius:10px;background:#fff;display:block}
 .qr b{display:block;margin-top:8px;font-size:15px}.qr small{display:block;color:#9c918a;font-size:12.5px;line-height:1.3}
 .don.alt{background:var(--dark2);color:#f2eee9}
+.inst{background:#2b2522;border:2px solid var(--or);border-radius:20px;padding:14px 16px;margin:6px 0 12px}
+.inst.fb{background:#3b1f10}
+.inst h4{margin:0 0 6px;font-size:17px;font-weight:900;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.inst ol{margin:0;padding-left:22px;font-size:15px;line-height:1.5}.inst li{margin:5px 0}
+.inst .ic{display:inline-flex;vertical-align:-4px;background:#f2eee9;color:#141110;border-radius:6px;padding:1px 5px;font-weight:900;font-size:13px;gap:3px;align-items:center}
+.inst .ic svg{width:15px;height:15px}
+.inst .x{color:#bdb4ac;width:34px;height:34px;flex:none}
+.inst .b{height:46px;width:100%;margin-top:10px}
+.howto h3{font-size:17px;margin:14px 0 6px}.howto ol{margin:0 0 6px;padding-left:22px;line-height:1.55}.howto li{margin:4px 0}
+.howto .ic{display:inline-flex;vertical-align:-4px;background:#f2eee9;color:#141110;border-radius:6px;padding:1px 5px;font-weight:900;font-size:13px;gap:3px;align-items:center}.howto .ic svg{width:15px;height:15px}
 .toast{position:fixed;left:50%;bottom:calc(140px + var(--safe-b));transform:translateX(-50%) translateY(10px);background:#f2eee9;color:#1b1714;padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20;white-space:nowrap}
 .toast.on{opacity:1;transform:translateX(-50%)}
 [hidden]{display:none!important}
@@ -169,6 +179,7 @@ dt{color:#9c918a}dd{margin:0;overflow-wrap:anywhere}
 </div></header>
 
 <main class="wrap">
+  <div id="inst"></div>
   <section id="v-welcome" hidden>
     <div class="mile" style="padding:22px 20px">
       <div style="font-size:24px;font-weight:900;line-height:1.2">Mantenimiento del vehículo</div>
@@ -503,6 +514,7 @@ function settingsSheet(){
   <div class="sec">Referencia</div><div class="menu"><button class="mi" data-act="parts">Vida útil de partes<span>Cuándo se cambian</span></button></div>
   <div class="sec">Mis vehículos</div><div class="menu"><button class="mi" data-act="caradd">Agregar vehículo<span>＋</span></button></div>
   <div class="sec">Copia de seguridad</div><div class="menu"><button class="mi" data-act="exp">Crear código de respaldo</button><button class="mi" data-act="imp">Importar con código</button></div>
+  <div class="sec">Instalar</div><div class="menu" style="margin-bottom:8px"><button class="mi" data-act="howto">Cómo instalar en el teléfono<span>Safari · Chrome · Facebook</span></button></div>
   <div class="sec">Apoyo</div><div class="menu" style="margin-bottom:8px"><button class="mi" data-act="share">Compartir la app<span>Código QR</span></button></div><p class="hint" style="margin:0 2px 0">Esta app es gratis y sin anuncios. Si te sirve, cualquier apoyo ayuda a mantenerla.</p><a class="don" href="https://www.paypal.me/Woonsig" target="_blank" rel="noopener">☕ Apoya este proyecto · PayPal</a>
   <p class="hint">${esc($('sync').textContent)}</p><p class="hint" style="font-size:12.5px">Los intervalos son una guía general. Siempre manda el manual de tu vehículo.</p>`);
 }
@@ -620,6 +632,7 @@ sheet.addEventListener('click',async e=>{
   else if(a==='rmrec'){const r=prof.records.find(x=>x.id===b.dataset.id);prof.records=prof.records.filter(x=>x.id!==b.dataset.id);if(r)rebuildLast(r.k);save();render();groupSheet(b.dataset.g);toast('Registro borrado')}
   else if(a==='parts')partsSheet('all');
   else if(a==='share')shareSheet();
+  else if(a==='howto')howtoSheet();
   else if(a==='nshare'){try{await navigator.share({title:'Mantenimiento del vehículo',text:'App gratis para anotar el mantenimiento de tu carro',url:APPURL})}catch(x){try{await navigator.clipboard.writeText(APPURL);toast('Enlace copiado')}catch(y){toast(APPURL)}}}
   else if(a==='pf')partsSheet(b.dataset.f);
   else if(a==='caredit')carSheet(true);
@@ -658,6 +671,47 @@ function setSync(t,c){const el=$('sync');el.querySelector('span').textContent=t;
 function touch(){ST.set('mant:upd',Date.now())}
 
 
+// ── Ayuda para instalar (Facebook/Instagram, iPhone Safari, Android Chrome)
+const UA=navigator.userAgent||'';
+const IN_APP=/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Instagram|Messenger|MessengerForiOS/i.test(UA);
+const IOS=/iPhone|iPad|iPod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const ANDROID=/Android/i.test(UA);
+const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const IC_SHARE='<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg></span>';
+const IC_DOTS='<span class="ic">•••</span>',IC_VDOTS='<span class="ic">⋮</span>';
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;renderInst()});
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;ST.set('mant:instx',1);renderInst()});
+function openChrome(){location.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end'}
+function renderInst(){
+  const box=$('inst');if(!box)return;
+  if(STANDALONE){box.innerHTML='';return}
+  if(IN_APP){
+    box.innerHTML=IOS?`<div class="inst fb"><h4>⚠️ Estás dentro de Facebook</h4><p style="margin:0 0 6px;font-size:14.5px;color:#f3d2b5">Aquí no se puede instalar y tus datos se pueden borrar. Ábrela en Safari:</p><ol>
+      <li>Toca ${IC_DOTS} (arriba o abajo a la derecha)</li><li>Elige <b>Abrir en el navegador</b> / <b>Abrir en Safari</b></li><li>En Safari toca ${IC_SHARE} y luego <b>Agregar a inicio</b></li></ol>
+      <button class="b" data-copy>Copiar enlace (para pegarlo en Safari)</button></div>`
+    :`<div class="inst fb"><h4>⚠️ Estás dentro de Facebook</h4><p style="margin:0 0 6px;font-size:14.5px;color:#f3d2b5">Aquí no se puede instalar y tus datos se pueden borrar.</p>
+      <button class="b p" data-chrome>Abrir en Chrome</button><ol style="margin-top:10px"><li>Si no abre: toca ${IC_VDOTS} arriba a la derecha</li><li>Elige <b>Abrir en Chrome</b> / <b>Abrir en el navegador</b></li><li>En Chrome toca ${IC_VDOTS} y luego <b>Instalar app</b> o <b>Agregar a pantalla principal</b></li></ol></div>`;
+    return}
+  if(ST.get('mant:instx')){box.innerHTML='';return}
+  if(IOS)box.innerHTML=`<div class="inst"><h4>📲 Instálala en tu iPhone<button class="x" data-instx aria-label="Cerrar">×</button></h4><ol><li>Toca ${IC_SHARE} <b>Compartir</b> (abajo en Safari)</li><li>Baja y elige <b>Agregar a inicio</b></li><li>Toca <b>Agregar</b>. ¡Listo! Ábrela desde el ícono.</li></ol></div>`;
+  else if(ANDROID)box.innerHTML=`<div class="inst"><h4>📲 Instálala en tu Android<button class="x" data-instx aria-label="Cerrar">×</button></h4>${deferredPrompt?'<button class="b p" data-install style="margin:4px 0 6px">Instalar app</button>':''}<ol><li>Toca ${IC_VDOTS} arriba a la derecha en Chrome</li><li>Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b></li><li>Ábrela desde el ícono.</li></ol></div>`;
+  else box.innerHTML='';
+}
+$('inst').addEventListener('click',async e=>{
+  if(e.target.closest('[data-instx]')){ST.set('mant:instx',1);renderInst();toast('Puedes verlo en Ajustes › Cómo instalar')}
+  else if(e.target.closest('[data-chrome]'))openChrome();
+  else if(e.target.closest('[data-install]')&&deferredPrompt){deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch(x){}deferredPrompt=null;renderInst()}
+  else if(e.target.closest('[data-copy]')){try{await navigator.clipboard.writeText(location.href.split('#')[0]);toast('Enlace copiado · pégalo en Safari')}catch(x){toast(location.href)}}
+});
+function howtoSheet(){
+  openSheet('Cómo instalar',`<div class="howto"><p class="hint" style="margin:0">Es gratis y no ocupa espacio. Se instala desde el navegador, sin App Store.</p>
+  <h3>iPhone (Safari)</h3><ol><li>Abre la app en <b>Safari</b></li><li>Toca ${IC_SHARE} <b>Compartir</b> (abajo)</li><li>Baja y elige <b>Agregar a inicio</b> → <b>Agregar</b></li></ol>
+  <h3>Android (Chrome)</h3><ol><li>Abre la app en <b>Chrome</b></li><li>Toca ${IC_VDOTS} arriba a la derecha</li><li>Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b></li></ol>
+  <h3>Si la abriste desde Facebook o Instagram</h3><ol><li>Toca ${IC_DOTS} o ${IC_VDOTS} en la esquina</li><li>Elige <b>Abrir en el navegador</b> (Safari o Chrome)</li><li>Luego sigue los pasos de arriba</li></ol>
+  <p class="hint">Dentro de Facebook no se puede instalar y lo que anotes se puede perder.</p></div>`);
+}
+renderInst();
 cars=ST.get('mant:cars')||[];
 setSync('Se guarda en este dispositivo · usa la copia de seguridad para pasarlo a otro','');
 if(!cars.length)welcome(true);else select(carOf(ST.get('mant:cur'))?ST.get('mant:cur'):cars[0].id);
