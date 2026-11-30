@@ -354,7 +354,7 @@ function renderLog(){
   const groups=[];for(const r of R){const g=groups[groups.length-1];if(g&&g.date===r.date&&g.miles===r.miles)g.rs.push(r);else groups.push({date:r.date,miles:r.miles,rs:[r]})}
   let yr='';
   $('log').innerHTML=groups.length?groups.map(g=>{const [y,m,d]=g.date.split('-');const head=y!==yr?`<div class="yr">${esc(y)}</div>`:'';yr=y;const notes=g.rs.map(r=>r.note).filter(Boolean);
-    return head+`<button class="lg" data-g="${esc(g.date+'|'+g.miles)}" style="margin-bottom:8px"><span class="d">${MES[+m-1]}<b>${esc(+d)}</b></span><span><span class="w">${g.rs.map(r=>`<span class="tag${r.k!=='etc'?' or':''}">${esc(r.name)}</span>`).join('')}</span><span class="m">${fmt(g.miles)} millas${notes.length?' · '+esc(notes.join(' · ')):''}</span></span></button>`}).join(''):'<p class="hint">아직 기록이 없어요. 아래 ＋ Hice un servicio를 눌러 남겨 보세요.</p>';
+    return head+`<button class="lg" data-g="${esc(g.date+'|'+g.miles)}" style="margin-bottom:8px"><span class="d">${MES[+m-1]}<b>${esc(+d)}</b></span><span><span class="w">${g.rs.map(r=>`<span class="tag${r.k!=='etc'?' or':''}">${esc(r.name)}</span>`).join('')}</span><span class="m">${fmt(g.miles)} millas${notes.length?' · '+esc(notes.join(' · ')):''}</span></span></button>`}).join(''):'<p class="hint">Aún no hay registros. Toca ＋ Hice un servicio para anotar el primero.</p>';
 }
 function renderMemo(){
   $('lists').innerHTML=prof.lists.map((L,li)=>`<div class="box"><h4>${esc(L.title)}<small>${L.items.filter(i=>i.done).length}/${L.items.length}</small></h4>${L.items.map((it,ii)=>`<div class="ci${it.done?' done':''}"><label><input type="checkbox" data-l="${li}" data-i="${ii}"${it.done?' checked':''}><span>${esc(it.t)}</span></label><button class="x" data-ld="${li}" data-i="${ii}" aria-label="Borrar">×</button></div>`).join('')}<form class="addl" data-l="${li}"><input placeholder="Agregar" aria-label="Agregar a ${esc(L.title)}"></form></div>`).join('');
@@ -514,7 +514,7 @@ function carSheet(edit){
   <label>Apodo<input name="nick" value="${esc(c?c.nick:'')}" placeholder="Ej.: La camioneta, el de mi esposa" maxlength="20" ${edit?'':'data-auto'}></label>
   <div class="two"><label>Año<select name="y">${yrs()}</select></label><label>Marca<input name="mk" list="mkl" value="${esc(c?c.mk:'')}" placeholder="Ej.: Honda" required></label></div>
   <datalist id="mkl">${mks.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
-  <label>Modelo<input name="md" list="mdl" value="${esc(c?c.md:'')}" placeholder="예: CR-V" required></label>
+  <label>Modelo<input name="md" list="mdl" value="${esc(c?c.md:'')}" placeholder="Ej.: CR-V" required></label>
   <datalist id="mdl"></datalist>
   <label>Millaje actual<input name="miles" inputmode="numeric" value="${c&&prof.miles!=null?fmt(prof.miles):''}"></label>
   <div class="btns"><button class="b p" type="submit">${edit?'Guardar':'Agregar'}</button>${edit&&cars.length>1?'<button class="b del" type="button" data-act="cardel">Borrar este vehículo</button>':''}</div></form>`);
@@ -607,7 +607,7 @@ function partsSheet(f){
   <div>${show.map(r=>`<div class="pl"><b>${esc(r.pt.n)}</b><span class="rg">${r.pt.u==='yr'?(r.pt.hi<=1?`${Math.round(r.pt.lo*12)}–${Math.round(r.pt.hi*12)} meses`:`${r.pt.lo}–${r.pt.hi} años`):`${fmt(r.pt.lo/1000)}k–${fmt(r.pt.hi/1000)}k millas`}</span>
     <span class="sm"><span class="badge ${r.st}">${PLBL[r.st]}</span>${esc(r.txt)}${r.last?` · último ${esc(r.last.date)}`:''}</span>
     <span class="sm">${esc(r.pt.t)}</span></div>`).join('')||'<p class="hint">No hay partes aquí</p>'}</div>
-  <p class="hint">상태는 교체 기록이 있는 부품만 계산해요. 예전에 갈았던 부품은 ＋ Hice un servicio의 "그 밖의 작업"에 부품 이름을 적어 두면 여기에 반영돼요.</p>`);
+  <p class="hint">El estado solo se calcula con partes que tienen registro. Si cambiaste una parte antes, escribe su nombre en "Otro trabajo" al tocar ＋ Hice un servicio y aparecerá aquí.</p>`);
 }
 
 
