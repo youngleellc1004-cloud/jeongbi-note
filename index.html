@@ -69,6 +69,25 @@ button{cursor:pointer}
 .tag.or{background:#3b1f10;color:#f3b27a}
 .lg .m{font-size:13px;color:#9c918a;margin-top:5px;overflow-wrap:anywhere}
 .yr{color:#8d837c;font-size:13px;font-weight:700;margin:16px 6px 6px}
+/* 분석 */
+.card{background:var(--dark);border-radius:20px;padding:16px;margin-bottom:12px}
+.card h3{margin:0 0 2px;font-size:18px;font-weight:900}
+.card .s{color:#9c918a;font-size:14px;margin:0 0 10px}
+.big{font-size:28px;font-weight:900;color:#f2eee9;line-height:1.1}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kpi{background:var(--dark);border-radius:16px;padding:12px}
+.kpi small{display:block;color:#9c918a;font-size:12px;font-weight:700}
+.kpi b{font-size:20px;font-weight:900;white-space:nowrap}
+.fig{position:relative;height:220px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:#bdb4ac;margin-top:8px}
+.leg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{color:#9c918a;font-weight:700;font-size:12.5px;text-align:right;padding:6px 4px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl td{padding:9px 4px;border-bottom:1px solid #2a2421;text-align:right;white-space:nowrap}
+.tbl td:first-child{white-space:normal;font-weight:700}
+.tbl .bad{color:var(--bad)}.tbl .ok{color:var(--ok)}
 /* 메모 */
 .box{background:var(--card2);color:var(--ink);border-radius:20px;padding:14px 14px 10px;margin-bottom:12px}
 .box h4{margin:0 0 4px;font-size:17px;font-weight:900;display:flex;justify-content:space-between}
@@ -153,6 +172,12 @@ dt{color:#9c918a}dd{margin:0;overflow-wrap:anywhere}
     <div class="flt" id="flt"></div>
     <div id="log"></div>
   </section>
+  <section id="v-stat" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="card"><h3>주행거리 추이</h3><p class="s" id="trs"></p><div class="fig" id="trend"></div></div>
+    <div class="card"><h3>교체 간격</h3><p class="s">기록 사이에 몇 마일을 탔는지 보여줘요</p><div class="flt" id="sflt" style="margin-top:0"></div><div class="fig" id="ivfig"></div><div class="leg" id="ivleg"></div><p class="s" id="ivtxt" style="margin:10px 0 0"></p></div>
+    <div class="card"><h3>항목별 요약</h3><p class="s">권장 = 제조사 정비 일정 기준</p><table class="tbl"><thead><tr><th>항목</th><th>횟수</th><th>평균 간격</th><th>내 주기</th><th>권장</th></tr></thead><tbody id="stbl"></tbody></table></div>
+  </section>
   <section id="v-memo" hidden>
     <div id="lists"></div>
     <div class="lab">자유 메모</div>
@@ -164,6 +189,7 @@ dt{color:#9c918a}dd{margin:0;overflow-wrap:anywhere}
 <nav class="tabs" aria-label="화면">
   <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.7-.7-2.3z"/></svg>다음 정비</button>
   <button data-tab="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>기록</button>
+  <button data-tab="stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>분석</button>
   <button data-tab="memo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>메모</button>
 </nav>
 
@@ -241,7 +267,7 @@ function worst(p){let w=null;for(const i of p.items){const l=left(p,i);if(l!=nul
 function select(id){cur=id;key='maint:car:'+id;prof=ST.get(key);const c=carOf(id);if(!prof){prof=build(c.y,c.mk,c.md);save(true)}fixProf(prof);saveCars(true);render()}
 
 // ── 그리기
-function render(){renderCars();renderHome();renderLog();renderMemo()}
+function render(){renderCars();renderHome();renderLog();renderMemo();if(tab==='stat')renderStat()}
 function renderCars(){
   $('cars').innerHTML=cars.map(c=>{const p=profOf(c),w=worst(p);return `<button class="chip${c.id===cur?' on':''}" role="tab" aria-selected="${c.id===cur}" data-car="${esc(c.id)}"><i class="dot ${stat(w,5000)}"></i>${esc(c.nick||c.md)}</button>`}).join('');
 }
@@ -273,6 +299,70 @@ function renderMemo(){
   if(document.activeElement!==$('memo'))$('memo').value=prof.memo;
 }
 
+// ── 분석
+let statK=null;
+const NS='http://www.w3.org/2000/svg';
+function intervalsOf(p,k){const ms=[...new Set(p.records.filter(r=>r.k===k).map(r=>r.miles))].sort((a,b)=>a-b);const out=[];for(let j=1;j<ms.length;j++)out.push({from:ms[j-1],to:ms[j],d:ms[j]-ms[j-1]});return out}
+function renderStat(){
+  const p=prof,R=p.records.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.miles-b.miles);
+  // 주행 추이: 날짜별 최대 마일
+  const byDate=new Map();for(const r of R)byDate.set(r.date,Math.max(byDate.get(r.date)||0,r.miles));
+  const pts=[...byDate].map(([d,m])=>({t:Date.parse(d),m})).filter(x=>!isNaN(x.t));
+  if(p.miles!=null&&pts.length&&p.miles>pts[pts.length-1].m)pts.push({t:Date.parse(today()),m:p.miles,now:1});
+  let perMo=null;if(pts.length>1){const a=pts[0],b=pts[pts.length-1],mo=(b.t-a.t)/(30.44*864e5);if(mo>=1)perMo=Math.round((b.m-a.m)/mo)}
+  const oilIv=intervalsOf(p,'oil');const oilAvg=oilIv.length?Math.round(oilIv.reduce((s,x)=>s+x.d,0)/oilIv.length):null;
+  $('kpis').innerHTML=`<div class="kpi"><small>정비 기록</small><b>${fmt(p.records.length)}건</b></div><div class="kpi"><small>한 달 주행</small><b>${perMo!=null?'약 '+fmt(perMo):'–'}</b></div><div class="kpi"><small>오일 평균 간격</small><b>${oilAvg!=null?fmt(oilAvg):'–'}</b></div>`;
+  $('trs').textContent=pts.length>1?`${R[0].date.slice(0,7).replace('-','년 ')}월부터 ${fmt(pts[pts.length-1].m-pts[0].m)} 마일${perMo?` · 한 달에 약 ${fmt(perMo)} 마일`:''}`:'기록이 두 개 이상 쌓이면 그래프가 그려져요';
+  drawTrend(pts);
+  // 항목 칩
+  const ks=p.items.filter(i=>p.records.some(r=>r.k===i.k));
+  if(!ks.find(i=>i.k===statK))statK=(ks.find(i=>i.k==='oil')||ks[0]||{}).k||null;
+  $('sflt').innerHTML=ks.map(i=>`<button class="chip${i.k===statK?' on':''}" data-sk="${esc(i.k)}">${esc(i.n)}</button>`).join('');
+  const it=p.items.find(i=>i.k===statK);drawIv(it?intervalsOf(p,it.k):[],it);
+  // 표
+  $('stbl').innerHTML=p.items.map(i=>{const iv=intervalsOf(p,i.k),n=p.records.filter(r=>r.k===i.k).length,avg=iv.length?Math.round(iv.reduce((s,x)=>s+x.d,0)/iv.length):null;
+    const ref=i.rec||i.iv,cls=avg!=null&&ref?(avg>ref*1.1?'bad':'ok'):'';
+    return `<tr><td>${esc(i.n)}</td><td>${n||'–'}</td><td class="${cls}">${avg!=null?fmt(avg):'–'}</td><td>${i.iv?fmt(i.iv):'–'}</td><td>${i.rec?fmt(i.rec):'–'}</td></tr>`}).join('');
+}
+function svgEl(tag,attrs,txt){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(txt!=null)e.textContent=txt;return e}
+const kfmt=n=>n>=1000?(Math.round(n/100)/10).toLocaleString('en-US')+'k':String(n);
+function axisY(svg,W,H,L,B,T,max,steps){for(let j=0;j<=steps;j++){const v=max*j/steps,y=H-B-(H-B-T)*j/steps;svg.append(svgEl('line',{x1:L,x2:W-6,y1:y,y2:y,stroke:'#3a332f','stroke-width':1}));svg.append(svgEl('text',{x:L-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#8d837c'},kfmt(Math.round(v))))}}
+function drawTrend(pts){
+  const box=$('trend');box.innerHTML='';if(pts.length<2)return;
+  const svg=svgEl('svg',{});box.append(svg);
+  const draw=()=>{svg.innerHTML='';const W=box.clientWidth,H=box.clientHeight,L=44,B=24,T=8;if(W<10)return;
+    const t0=pts[0].t,t1=pts[pts.length-1].t||t0+1,m0=Math.min(...pts.map(p=>p.m)),m1=Math.max(...pts.map(p=>p.m));
+    const lo=Math.floor(m0/10000)*10000,hi=Math.ceil(m1/10000)*10000||lo+10000;
+    const X=t=>L+(W-L-10)*((t-t0)/((t1-t0)||1)),Y=m=>H-B-(H-B-T)*((m-lo)/((hi-lo)||1));
+    for(let j=0;j<=4;j++){const v=lo+(hi-lo)*j/4,y=Y(v);svg.append(svgEl('line',{x1:L,x2:W-6,y1:y,y2:y,stroke:'#3a332f'}));svg.append(svgEl('text',{x:L-6,y:y+4,'text-anchor':'end','font-size':11,fill:'#8d837c'},kfmt(v)))}
+    const y0=new Date(t0).getFullYear(),y1=new Date(t1).getFullYear();for(let y=y0+1;y<=y1;y++){const x=X(Date.UTC(y,0,1));svg.append(svgEl('text',{x,y:H-6,'text-anchor':'middle','font-size':11,fill:'#8d837c'},String(y)))}
+    svg.append(svgEl('polyline',{points:pts.map(p=>X(p.t)+','+Y(p.m)).join(' '),fill:'none',stroke:'#e08a3c','stroke-width':2.5,'stroke-linejoin':'round'}));
+    for(const p of pts)svg.append(svgEl('circle',{cx:X(p.t),cy:Y(p.m),r:p.now?4.5:3,fill:p.now?'#f2eee9':'#e08a3c'}));
+  };
+  draw();if(drawTrend.ro)drawTrend.ro.disconnect();drawTrend.ro=new ResizeObserver(draw);drawTrend.ro.observe(box);
+}
+function drawIv(iv,it){
+  const box=$('ivfig');box.innerHTML='';$('ivleg').innerHTML='';
+  if(!it){$('ivtxt').textContent='기록이 쌓이면 항목별 간격이 보여요';return}
+  if(!iv.length){$('ivtxt').textContent=`${it.n} 기록이 2번 이상 있어야 간격을 계산할 수 있어요`;return}
+  const avg=Math.round(iv.reduce((s,x)=>s+x.d,0)/iv.length),ref=it.rec||it.iv;
+  $('ivtxt').textContent=`평균 ${fmt(avg)} 마일마다 교체했어요`+(ref?` · ${it.rec?'권장':'내 주기'} ${fmt(ref)} 마일 대비 ${avg>ref?fmt(avg-ref)+' 마일 길어요':fmt(ref-avg)+' 마일 짧아요'}`:'');
+  $('ivleg').innerHTML=`<span><i style="background:#e08a3c"></i>교체 간격</span>${it.iv?'<span><i style="background:#f2eee9"></i>내 주기</span>':''}${it.rec?'<span><i style="background:#3ccf6e"></i>제조사 권장</span>':''}`;
+  const svg=svgEl('svg',{});box.append(svg);
+  const draw=()=>{svg.innerHTML='';const W=box.clientWidth,H=box.clientHeight,L=44,B=26,T=10;if(W<10)return;
+    const max=Math.max(...iv.map(x=>x.d),it.iv||0,it.rec||0)*1.1,Y=v=>H-B-(H-B-T)*(v/max);
+    axisY(svg,W,H,L,B,T,max,4);
+    const n=iv.length,slot=(W-L-10)/n,bw=Math.max(4,Math.min(34,slot*.62));
+    iv.forEach((x,j)=>{const cx=L+slot*(j+.5);const over=ref&&x.d>ref*1.1;
+      svg.append(svgEl('rect',{x:cx-bw/2,y:Y(x.d),width:bw,height:H-B-Y(x.d),rx:4,fill:over?'#ff6a55':'#e08a3c'}));
+      if(n<=12||j%Math.ceil(n/8)===0)svg.append(svgEl('text',{x:cx,y:H-8,'text-anchor':'middle','font-size':10.5,fill:'#8d837c'},kfmt(x.to)))});
+    if(it.iv)svg.append(svgEl('line',{x1:L,x2:W-6,y1:Y(it.iv),y2:Y(it.iv),stroke:'#f2eee9','stroke-width':1.5,'stroke-dasharray':'5 4'}));
+    if(it.rec)svg.append(svgEl('line',{x1:L,x2:W-6,y1:Y(it.rec),y2:Y(it.rec),stroke:'#3ccf6e','stroke-width':1.5,'stroke-dasharray':'2 3'}));
+  };
+  draw();if(drawIv.ro)drawIv.ro.disconnect();drawIv.ro=new ResizeObserver(draw);drawIv.ro.observe(box);
+}
+$('sflt').addEventListener('click',e=>{const b=e.target.closest('[data-sk]');if(b){statK=b.dataset.sk;renderStat()}});
+
 // ── 시트
 const sheet=$('sheet'),sbg=$('sbg');
 function openSheet(title,body){sheet.innerHTML=`<div class="grab"></div><div class="sh"><h2>${title}</h2><button class="close" data-close aria-label="닫기">×</button></div>${body}`;sbg.classList.add('on');document.body.style.overflow='hidden';const f=sheet.querySelector('input:not([type=checkbox]):not([type=date])');if(f&&f.dataset.auto!=null)f.focus()}
@@ -287,7 +377,8 @@ function itemSheet(ix){
   const lastRec=prof.records.filter(r=>r.k===i.k).sort((a,b)=>b.miles-a.miles)[0];
   openSheet(esc(i.n),`<p class="stl r ${s}">${rtext(l)}</p>
   <dl><dt>마지막 교체</dt><dd>${i.last!=null?fmt(i.last)+' 마일'+(lastRec?` · ${esc(lastRec.date)}`:''):dd('','기록 없음')}</dd>
-  <dt>교체 주기</dt><dd>${i.iv?fmt(i.iv)+' 마일마다':dd('')}</dd>
+  <dt>내 주기</dt><dd>${i.iv?fmt(i.iv)+' 마일마다':dd('')}</dd>
+  <dt>제조사 권장</dt><dd>${i.rec?fmt(i.rec)+' 마일'+(i.src?` · <span class="miss">${esc(i.src)}</span>`:''):dd('','자료 없음')}</dd>
   <dt>오일·액</dt><dd>${dd(i.fluid,'해당 없음')}</dd>
   <dt>필터·부품</dt><dd>${dd(i.part)}</dd>
   <dt>토크</dt><dd>${dd(i.torque,'설명서 확인')}</dd>
@@ -430,8 +521,8 @@ $('lists').addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=f
 $('memo').addEventListener('input',e=>{prof.memo=e.target.value;save()});
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
   for(const x of document.querySelectorAll('.tabs button'))x.classList.toggle('on',x===b);
-  for(const t of ['home','log','memo'])$('v-'+t).hidden=t!==tab;
-  $('fab').hidden=tab==='memo';window.scrollTo(0,0)});
+  for(const t of ['home','log','stat','memo'])$('v-'+t).hidden=t!==tab;
+  $('fab').hidden=tab==='memo'||tab==='stat';window.scrollTo(0,0);if(tab==='stat')renderStat()});
 
 // ── 동기화: Claude 링크로 열면 폰·컴퓨터·Claude가 같은 기록(garage/main)을 씀
 let localUpd=+(ST.get('maint:upd')||0),synced=!!ST.get('maint:synced'),dbRef=null,pushing=false,again=false,pushT=null;
