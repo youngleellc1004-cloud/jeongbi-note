@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>로드 거리 체크</title>
+<meta name="theme-color" content="#141110">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="로드체크">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 운전석에서 한 손으로 — 크게, 빨리, 한눈에
+   IDEA: 붙여넣으면 바로 "갈 만한가"가 초록/빨강 판정으로
+   PICTURE: 로드마다 큰 마일 숫자와 반경 막대
+   COLOUR and TYPE: 정비노트와 같은 검정·세이지·오렌지 / Noto Sans KR
+   LAYOUT: 위 기준 위치, 가운데 붙여넣기, 아래 결과 카드 */
+:root{color-scheme:dark;--bg:#141110;--card:#b9cfb0;--ink:#1d2a1d;--sub:#4c5c4a;--dark:#201c19;--dark2:#2b2522;--line:#3a332f;--or:#e08a3c;--ok:#3ccf6e;--bad:#ff6a55;--warn:#f0a43a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg)}
+body{color:#f2eee9;font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:calc(12px + env(safe-area-inset-top)) 0 calc(40px + env(safe-area-inset-bottom))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+h1{font-size:22px;font-weight:900;margin:4px 2px 12px;display:flex;align-items:center;gap:8px}
+h1 i{width:10px;height:10px;border-radius:50%;background:var(--or)}
+.base{background:var(--card);color:var(--ink);border-radius:22px;padding:14px 16px}
+.base .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.base small{color:var(--sub);font-weight:700;font-size:13px}
+.base b{font-size:19px;font-weight:900;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gps{border:0;border-radius:999px;background:var(--dark);color:#f2eee9;height:44px;padding:0 16px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.base .ctl{display:flex;gap:8px;margin-top:10px}
+.base input{flex:1;height:44px;border-radius:12px;border:1px solid #9fb497;background:#fff8;color:var(--ink);padding:0 12px;font-size:16px}
+.base .lim{width:92px;flex:none;text-align:right}
+.paste{margin-top:14px;background:var(--dark);border-radius:22px;padding:14px}
+.paste textarea{width:100%;min-height:110px;border-radius:14px;border:1px solid #4a423d;background:var(--dark2);padding:12px;font-size:16px;line-height:1.45;resize:vertical}
+.btns{display:flex;gap:8px;margin-top:10px}
+.b{flex:1;height:52px;border:0;border-radius:14px;font-weight:900;background:var(--dark2)}
+.b.p{background:var(--or);color:#1c0f05}
+.hint{color:#9c918a;font-size:13.5px;margin:8px 2px 0}
+.res{margin-top:16px;display:grid;gap:10px}
+.ld{border-radius:20px;background:var(--dark);padding:14px 16px;border-left:8px solid #4a423d}
+.ld.ok{border-left-color:var(--ok)}.ld.bad{border-left-color:var(--bad)}.ld.wait{border-left-color:#6f6660}
+.ld .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ld .v{font-size:13px;font-weight:900;border-radius:999px;padding:3px 11px;white-space:nowrap}
+.v.ok{background:#12301c;color:var(--ok)}.v.bad{background:#3e1410;color:var(--bad)}.v.wait{background:var(--dark2);color:#9c918a}
+.ld .mi{font-size:34px;font-weight:900;line-height:1.05;white-space:nowrap}
+.ld .mi span{font-size:15px;color:#9c918a;font-weight:700;margin-left:4px}
+.ld .pl{font-size:15px;color:#d9d2cb;margin-top:6px}
+.ld .pl b{color:#f2eee9}
+.ld .trip{font-size:14px;color:#9c918a;margin-top:4px}
+.bar{height:6px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:9px}
+.bar i.bad{background:var(--bad)}
+.sec{font-size:13px;color:#9c918a;font-weight:700;margin:22px 4px 8px;display:flex;justify-content:space-between}
+.sec button{border:0;background:none;color:#9c918a;font-weight:700;text-decoration:underline;min-height:32px}
+.err{color:var(--warn);font-size:14px;margin-top:6px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);background:#f2eee9;color:#1b1714;padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1><i></i>로드 거리 체크</h1>
+
+  <section class="base" aria-label="기준 위치">
+    <div class="row">
+      <div><small>기준 위치</small><b id="bname">휴스턴, TX</b></div>
+      <button class="gps" id="gps"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>지금 위치</button>
+    </div>
+    <div class="ctl">
+      <input id="bin" placeholder="도시, 주 또는 우편번호 (예: Dallas, TX)" aria-label="기준 위치 직접 입력" enterkeyhint="done">
+      <input id="lim" class="lim" inputmode="numeric" aria-label="최대 거리 (마일)">
+    </div>
+    <small style="display:block;margin-top:6px">오른쪽 숫자 = 최대 거리(마일)</small>
+  </section>
+
+  <section class="paste">
+    <textarea id="txt" placeholder="로드 정보를 붙여넣거나 도시를 적으세요.&#10;예) Pickup: Beaumont, TX 77701 → Delivery: Lafayette, LA&#10;여러 개를 한 번에 붙여넣어도 돼요."></textarea>
+    <div class="btns">
+      <button class="b" id="pbtn">붙여넣기</button>
+      <button class="b p" id="go">거리 확인</button>
+    </div>
+    <p class="hint">로드 화면에서 주소를 길게 눌러 복사 → 여기서 <b>붙여넣기</b>를 누르면 바로 계산해요. 거리는 운전 거리 기준이에요.</p>
+  </section>
+
+  <div class="res" id="res" aria-live="polite"></div>
+
+  <div class="sec"><span>최근 확인</span><button id="clr">지우기</button></div>
+  <div class="res" id="hist" style="margin-top:0"></div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const ST={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2000)}
+
+const HOUSTON={name:'휴스턴, TX',lat:29.7604,lon:-95.3698};
+let base=ST.get('lc:base')||HOUSTON,lim=+(ST.get('lc:lim')||250),hist=ST.get('lc:hist')||[];
+const geoCache=ST.get('lc:geo')||{};
+
+// ── 텍스트에서 장소 찾기: "City, ST", "City ST 12345", 또는 우편번호
+const STATES='AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(' ');
+const STRE=STATES.join('|');
+function findPlaces(text){
+  const out=[],seen=new Set();
+  const re=new RegExp(`([A-Za-z][A-Za-z.'\\- ]{1,30}?)\\s*,?\\s+(${STRE})\\b(?:\\s*(\\d{5}))?`,'g');
+  const PRE=/^(?:(?:pick\s?up|pu|p\/u|delivery|deliver|del|drop\s?off|drop|d\/o|dest(?:ination)?|origin|from|to|shipper|consignee|at|in|load|stop\s*\d*)\b[:\s\-]*)+/i;
+  for(const line of text.split(/\n/)){
+    const found=[];let m;re.lastIndex=0;
+    while((m=re.exec(line))){
+      let city=m[1].replace(PRE,'').trim();
+      city=city.split(/\s{2,}|[:|•]/).pop().trim();
+      if(!city||city.length<2||/^\d+$/.test(city))continue;
+      const words=city.split(' ');if(words.length>4)city=words.slice(-3).join(' ');
+      found.push({at:m.index,end:m.index+m[0].length,q:`${city}, ${m[2]}${m[3]?' '+m[3]:''}`,label:`${titleCase(city)}, ${m[2]}`});
+    }
+    if(!/lbs?\b|pounds|weight|무게|rate|\$/i.test(line)){
+      const zr=/\b(\d{5})\b(?!\s*(?:lbs?|pounds|kg|mi\b|miles))/gi;let z;
+      while((z=zr.exec(line)))if(!found.some(f=>z.index>=f.at&&z.index<f.end))found.push({at:z.index,q:z[1],label:z[1]});
+    }
+    found.sort((a,b)=>a.at-b.at);
+    for(const f of found){const k=f.q.toLowerCase();if(!seen.has(k)){seen.add(k);out.push(f)}}
+  }
+  return out;
+}
+const titleCase=s=>s.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+// 여러 로드를 빈 줄이나 "Load #" 기준으로 나눔
+function splitLoads(text){
+  const parts=text.split(/\n\s*\n|(?=\bload\s*#?\s*\d)/i).map(s=>s.trim()).filter(Boolean);
+  return parts.length?parts:[text];
+}
+
+// ── 지도: OpenStreetMap 위치 검색 + OSRM 운전 거리 (안 되면 직선거리로 추정)
+async function geocode(q){
+  const k=q.toLowerCase();if(geoCache[k])return geoCache[k];
+  const zip=/^\d{5}$/.test(q);
+  const url='https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&'+(zip?'postalcode='+q:'q='+encodeURIComponent(q));
+  const r=await fetch(url,{headers:{'Accept-Language':'en'}});if(!r.ok)throw new Error('geo');
+  const j=await r.json();if(!j.length)return null;
+  const g={lat:+j[0].lat,lon:+j[0].lon,name:j[0].display_name};
+  geoCache[k]=g;ST.set('lc:geo',geoCache);return g;
+}
+let lastGeo=0;
+async function geocodeSlow(q){const k=q.toLowerCase();if(geoCache[k])return geoCache[k];const w=1100-(Date.now()-lastGeo);if(w>0)await new Promise(r=>setTimeout(r,w));lastGeo=Date.now();return geocode(q)}
+function crow(a,b){const R=3958.8,t=x=>x*Math.PI/180,dl=t(b.lat-a.lat),dn=t(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+async function drive(a,b){
+  try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`);if(r.ok){const j=await r.json();if(j.routes&&j.routes[0])return{mi:j.routes[0].distance/1609.344,est:false}}}catch(e){}
+  return{mi:crow(a,b)*1.2,est:true};
+}
+
+// ── 화면
+function renderBase(){$('bname').textContent=base.name;$('lim').value=lim;}
+function card(r){
+  const st=r.err?'wait':r.d==null?'wait':r.d.mi<=lim?'ok':'bad';
+  const verdict=r.err?'확인 불가':r.d==null?'계산 중…':st==='ok'?`${lim}마일 이내`:`${lim}마일 넘음`;
+  const pct=r.d?Math.min(100,r.d.mi/lim*100):0;
+  return `<div class="ld ${st}"><div class="top"><div><div style="font-size:12.5px;color:#9c918a;font-weight:700">${esc(base.name.replace(' (지금 위치)',''))}에서 픽업까지</div><div class="mi">${r.d?(r.d.est?'약 ':'')+fmt(r.d.mi)+'<span>마일</span>':'–'}</div></div><span class="v ${st}">${verdict}</span></div>
+  <div class="pl">픽업 <b>${esc(r.pick)}</b>${r.drop?` → 배달 <b>${esc(r.drop)}</b>`:''}</div>
+  ${r.trip?`<div class="trip">운행 거리 ${r.trip.est?'약 ':''}${fmt(r.trip.mi)}마일${r.d?` · 총 ${fmt(r.d.mi+r.trip.mi)}마일`:''}</div>`:''}
+  ${r.err?`<div class="err">${esc(r.err)}</div>`:''}
+  ${r.d?`<div class="bar"><i class="${st==='bad'?'bad':''}" style="width:${pct}%"></i></div>`:''}</div>`;
+}
+function renderHist(){$('hist').innerHTML=hist.length?hist.map(card).join(''):'<p class="hint">아직 없어요.</p>'}
+
+async function run(){
+  const text=$('txt').value.trim();if(!text){toast('로드 정보를 붙여넣어 주세요');return}
+  const loads=splitLoads(text).map(t=>findPlaces(t)).filter(p=>p.length);
+  if(!loads.length){$('res').innerHTML='<p class="err">도시나 우편번호를 찾지 못했어요. "Dallas, TX"나 "75201"처럼 적어 주세요.</p>';return}
+  const rows=loads.map(p=>({pick:p[0].label,pq:p[0].q,drop:p[1]?p[1].label:null,dq:p[1]?p[1].q:null,d:null,trip:null,err:null}));
+  const show=()=>{$('res').innerHTML=rows.map(card).join('')};show();
+  for(const r of rows){
+    try{
+      const a=await geocodeSlow(r.pq);
+      if(!a){r.err=`"${r.pick}" 위치를 찾지 못했어요`;show();continue}
+      r.d=await drive(base,a);show();
+      if(r.dq){const b=await geocodeSlow(r.dq);if(b){r.trip=await drive(a,b);show()}}
+    }catch(e){r.err='인터넷 연결을 확인해 주세요';show()}
+  }
+  rows.sort((x,y)=>(x.d?x.d.mi:1e9)-(y.d?y.d.mi:1e9));show();
+  const okN=rows.filter(r=>r.d&&r.d.mi<=lim).length;
+  toast(rows.length>1?`${rows.length}개 중 ${okN}개가 ${lim}마일 이내`:okN?`${lim}마일 이내예요`:`${lim}마일을 넘어요`);
+  hist=[...rows.filter(r=>r.d).map(r=>({...r,at:Date.now()})),...hist].slice(0,15);ST.set('lc:hist',hist);renderHist();
+}
+
+$('go').onclick=run;
+$('pbtn').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t){toast('복사된 내용이 없어요');return}$('txt').value=t;run()}catch(e){$('txt').focus();toast('입력칸을 길게 눌러 붙여넣어 주세요')}};
+$('txt').addEventListener('paste',()=>setTimeout(run,50));
+$('lim').addEventListener('change',e=>{const v=+String(e.target.value).replace(/[^\d]/g,'');lim=v>0?v:250;ST.set('lc:lim',lim);renderBase();renderHist();if($('res').innerHTML)run()});
+$('bin').addEventListener('change',async e=>{const q=e.target.value.trim();if(!q)return;
+  const p=findPlaces(q)[0]||{q,label:q};
+  try{const g=await geocode(p.q);if(!g){toast('위치를 찾지 못했어요');return}base={name:p.label,lat:g.lat,lon:g.lon};ST.set('lc:base',base);e.target.value='';renderBase();toast(`기준 위치: ${p.label}`)}catch(x){toast('인터넷 연결을 확인해 주세요')}});
+$('gps').onclick=()=>{
+  if(!navigator.geolocation){toast('이 기기에서는 위치를 쓸 수 없어요');return}
+  $('gps').disabled=true;
+  navigator.geolocation.getCurrentPosition(async p=>{
+    base={name:'지금 위치',lat:p.coords.latitude,lon:p.coords.longitude};
+    try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&lat=${base.lat}&lon=${base.lon}`);const j=await r.json();const a=j.address||{};const c=a.city||a.town||a.village||a.county;if(c)base.name=`${c} (지금 위치)`}catch(e){}
+    ST.set('lc:base',base);renderBase();$('gps').disabled=false;toast('지금 위치로 바꿨어요')},
+  ()=>{$('gps').disabled=false;toast('위치 권한을 허용해 주세요')},{enableHighAccuracy:false,timeout:15000,maximumAge:300000});
+};
+$('clr').onclick=()=>{hist=[];ST.set('lc:hist',hist);renderHist()};
+renderBase();renderHist();
+}
+</script>
+</body>
+</html>
