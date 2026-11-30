@@ -260,9 +260,47 @@ const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4)
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 let cars=[],cur=null,prof=null,key='',tab='home',logF='all';
 
+// Marcas más compradas por hispanos en EE. UU. — programa típico del fabricante (aprox.; el manual de cada motor manda)
+const BR={
+ Toyota:{o:[10000,'0W-20 sintético (algunos motores 0W-16)'],t:5000,a:30000,c:30000,b:30000,cl:[100000,'Toyota Super Long Life (rosa) · luego cada 50,000'],s:120000,at:[60000,'Toyota ATF WS'],d:30000,n:'Revisar ATF y diferencial; cambiar antes en uso severo',
+  m:['Corolla','Camry','RAV4','Tacoma','Tundra','Highlander','4Runner','Sienna','Prius','Corolla Cross','Sequoia'],tr:['Tacoma','Tundra','4Runner','Sequoia']},
+ Honda:{o:[7500,'0W-20 sintético'],t:7500,a:30000,c:15000,b:36000,cl:[120000,'Honda Type 2 (azul) · luego cada 60,000'],s:100000,at:[30000,'Honda ATF DW-1 o HCF-2 (CVT)'],d:60000,n:'Sigue el Maintenance Minder del tablero',
+  m:['Civic','Accord','CR-V','HR-V','Pilot','Odyssey','Ridgeline','Passport','Fit'],tr:['Ridgeline','Pilot','Passport']},
+ Chevrolet:{o:[7500,'0W-20 dexos1 (según motor)'],t:7500,a:45000,c:22500,b:60000,cl:[150000,'Dex-Cool (naranja)'],s:97500,at:[97500,'Dexron VI / Dexron ULV (10 vel.)'],d:97500,n:'Sigue el monitor de vida del aceite',
+  m:['Silverado 1500','Silverado 2500HD','Equinox','Malibu','Tahoe','Suburban','Traverse','Trax','Colorado','Express 2500','Cruze','Impala'],tr:['Silverado 1500','Silverado 2500HD','Tahoe','Suburban','Colorado','Express 2500']},
+ Ford:{o:[7500,'5W-20 o 5W-30 (según motor)'],t:7500,a:30000,c:20000,b:36000,cl:[100000,'Motorcraft (naranja o amarillo, según año)'],s:100000,at:[150000,'Motorcraft MERCON LV / ULV'],d:150000,n:'Sigue el monitor de vida del aceite',
+  m:['F-150','F-250','Ranger','Maverick','Explorer','Escape','Expedition','Bronco','Bronco Sport','Edge','Mustang','Fusion','Focus','Transit','Transit 150','Transit Connect'],tr:['F-150','F-250','Ranger','Explorer','Expedition','Bronco','Mustang','Transit','Transit 150']},
+ Nissan:{o:[5000,'0W-20 sintético'],t:5000,a:30000,c:15000,b:30000,cl:[105000,'Nissan Long Life (azul)'],s:105000,at:[60000,'Nissan NS-3 (CVT) / Matic S'],d:30000,n:'Los CVT duran más si cambias el aceite a tiempo',
+  m:['Altima','Sentra','Versa','Rogue','Kicks','Murano','Pathfinder','Frontier','Titan','Maxima','NV200'],tr:['Frontier','Titan']},
+ Hyundai:{o:[7500,'5W-20 o 0W-20 (según motor)'],t:7500,a:30000,c:15000,b:30000,cl:[120000,'Hyundai Long Life (verde)'],s:97500,at:[60000,'Hyundai SP-IV'],d:60000,n:'',
+  m:['Elantra','Sonata','Tucson','Santa Fe','Kona','Accent','Palisade','Venue','Santa Cruz'],tr:[]},
+ Kia:{o:[7500,'5W-20 o 0W-20 (según motor)'],t:7500,a:30000,c:15000,b:30000,cl:[120000,'Kia Long Life (verde)'],s:97500,at:[60000,'Kia SP-IV'],d:60000,n:'',
+  m:['Forte','K5','Optima','Soul','Sportage','Sorento','Telluride','Rio','Seltos','Carnival'],tr:[]},
+ Jeep:{o:[10000,'0W-20 o 5W-20 (según motor)'],t:7500,a:30000,c:20000,b:30000,cl:[150000,'Mopar OAT (10 años / 150,000)'],s:100000,at:[100000,'Mopar ZF 8&9 vel. / ATF+4'],d:60000,n:'Sigue el indicador de cambio de aceite',
+  m:['Wrangler','Grand Cherokee','Cherokee','Compass','Renegade','Gladiator'],tr:['Wrangler','Grand Cherokee','Gladiator']},
+ GMC:{o:[7500,'0W-20 dexos1 (según motor)'],t:7500,a:45000,c:22500,b:60000,cl:[150000,'Dex-Cool (naranja)'],s:97500,at:[97500,'Dexron VI / Dexron ULV (10 vel.)'],d:97500,n:'Sigue el monitor de vida del aceite',
+  m:['Sierra 1500','Sierra 2500HD','Yukon','Acadia','Terrain','Canyon','Savana'],tr:['Sierra 1500','Sierra 2500HD','Yukon','Canyon','Savana']},
+ Ram:{o:[10000,'0W-20 o 5W-20 (según motor)'],t:7500,a:30000,c:20000,b:30000,cl:[150000,'Mopar OAT (10 años / 150,000)'],s:100000,at:[100000,'Mopar ZF 8 vel. / ATF+4'],d:60000,n:'Sigue el indicador de cambio de aceite',
+  m:['1500','2500','3500','ProMaster'],tr:['1500','2500','3500']},
+ Dodge:{o:[10000,'0W-20 o 5W-20 (según motor)'],t:7500,a:30000,c:20000,b:30000,cl:[150000,'Mopar OAT (10 años / 150,000)'],s:100000,at:[100000,'Mopar ZF 8 vel. / ATF+4'],d:60000,n:'Sigue el indicador de cambio de aceite',
+  m:['Charger','Challenger','Durango','Grand Caravan','Journey'],tr:['Charger','Challenger','Durango']},
+ Mazda:{o:[7500,'0W-20 sintético'],t:7500,a:30000,c:20000,b:36000,cl:[120000,'Mazda FL22'],s:75000,at:[60000,'Mazda ATF FZ'],d:60000,n:'',
+  m:['Mazda3','CX-5','CX-30','CX-50','CX-9','CX-90','Mazda6'],tr:[]}
+};
+for(const [mk,b] of Object.entries(BR)){DB[mk]=DB[mk]||{};for(const md of b.m)if(!DB[mk][md])DB[mk][md]=[]}
+const findMk=m=>Object.keys(BR).find(k=>k.toLowerCase()===String(m||'').trim().toLowerCase());
+function brandItems(mk,md){const b=BR[mk],src='Programa típico de '+mk+' (aprox.)',truck=b.tr.some(x=>x.toLowerCase()===String(md||'').trim().toLowerCase());
+  const it=(k,n,iv,fluid,part,note)=>({...T(k,n,iv,fluid||'',part||'','',[],note||''),rec:iv,src,last:null});
+  const L=[it('oil','Aceite de motor',b.o[0],b.o[1],'Filtro de aceite nuevo en cada cambio',b.n),it('tire','Rotación de llantas',b.t,'Presión: según la etiqueta de la puerta del conductor'),
+   it('cabin','Filtro de aire de cabina',b.c),it('air','Filtro de aire del motor',b.a,'','','Más seguido en caminos con polvo'),it('brake','Líquido de frenos',b.b,'DOT 3 o DOT 4 (ver la tapa del depósito)'),
+   it('atf','Transmisión',b.at[0],b.at[1],'','En uso severo (remolque, calor, carga) cámbialo antes'),it('spark','Bujías',b.s),it('cool','Anticongelante',b.cl[0],b.cl[1],'','Trabaja con el motor frío')];
+  if(truck)L.push(it('diff','Diferencial',b.d,'Aceite de engranes (ver manual)','','Antes si remolcas o llevas carga pesada'));
+  return L}
+
 function build(y,m,d){
   const hit=((DB[m]||{})[d]||[]).find(e=>y>=e.y[0]&&y<=e.y[1]);
   if(hit)return{miles:null,eng:hit.eng,known:true,records:[],items:hit.items.map(i=>({...i,tools:[...i.tools],last:null}))};
+  const bm=findMk(m);if(bm)return{miles:null,known:true,records:[],items:brandItems(bm,d)};
   return{miles:null,known:false,records:[],items:BLANK.map(([k,n,iv])=>({...T(k,n,iv,'','','',[],''),last:null}))};
 }
 const DEFLISTS=()=>[{title:'Revisión rápida (lo más frecuente arriba)',items:['Presión de llantas','Nivel de aceite','Luces: faros, frenos y direccionales','Líquido limpiaparabrisas','Nivel de refrigerante','Desgaste de llantas','Plumillas (limpiaparabrisas)','Nivel de líquido de frenos','Batería: terminales limpios','Bandas y mangueras'].map(t=>({t,done:false}))},{title:'Llevar en el vehículo',items:[]}];
@@ -460,12 +498,14 @@ function carSheet(edit){
   <div class="two"><label>Año<select name="y">${yrs()}</select></label><label>Marca<input name="mk" list="mkl" value="${esc(c?c.mk:'')}" placeholder="Ej.: Honda" required></label></div>
   <datalist id="mkl">${mks.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
   <label>Modelo<input name="md" list="mdl" value="${esc(c?c.md:'')}" placeholder="예: CR-V" required></label>
-  <datalist id="mdl">${mks.flatMap(m=>Object.keys(DB[m])).map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
+  <datalist id="mdl"></datalist>
   <label>Millaje actual<input name="miles" inputmode="numeric" value="${c&&prof.miles!=null?fmt(prof.miles):''}"></label>
   <div class="btns"><button class="b p" type="submit">${edit?'Guardar':'Agregar'}</button>${edit&&cars.length>1?'<button class="b del" type="button" data-act="cardel">Borrar este vehículo</button>':''}</div></form>`);
   sheet.querySelector('[name=y]').value=c?c.y:2019;
+  const fillMd=()=>{const k=findMk(sheet.querySelector('[name=mk]').value)||Object.keys(DB).find(x=>x===sheet.querySelector('[name=mk]').value);const ms=k?Object.keys(DB[k]):Object.values(DB).flatMap(o=>Object.keys(o));$('mdl').innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join('')};
+  fillMd();sheet.querySelector('[name=mk]').addEventListener('input',fillMd);
   $('cf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),g=k=>String(f.get(k)||'').trim();
-    const v={y:+g('y'),mk:g('mk'),md:g('md'),nick:g('nick')},miles=num(g('miles'));
+    const v={y:+g('y'),mk:findMk(g('mk'))||g('mk'),md:g('md'),nick:g('nick')},miles=num(g('miles'));
     if(edit){Object.assign(c,v);if(miles!=null)prof.miles=miles;save();saveCars();closeSheet();render();toast('Guardado')}
     else{const n={id:uid('c'),...v};cars.push(n);const p=build(n.y,n.mk,n.md);p.miles=miles;ST.set('mant:car:'+n.id,fixProf(p));closeSheet();select(n.id);touch();toast('Vehículo agregado')}};
 }
