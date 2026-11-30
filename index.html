@@ -88,6 +88,14 @@ button{cursor:pointer}
 .tbl td{padding:9px 4px;border-bottom:1px solid #2a2421;text-align:right;white-space:nowrap}
 .tbl td:first-child{white-space:normal;font-weight:700}
 .tbl .bad{color:var(--bad)}.tbl .ok{color:var(--ok)}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.pl:first-of-type{border-top:0}
+.pl b{font-size:16px}.pl .rg{color:#bdb4ac;font-size:14px;text-align:right;white-space:nowrap}
+.pl .sm{grid-column:1/-1;font-size:13px;color:#9c918a;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:900;border-radius:999px;padding:1px 9px;white-space:nowrap}
+.badge.ok{background:#12301c;color:var(--ok)}.badge.warn{background:#3a2a0e;color:var(--warn)}.badge.bad{background:#3e1410;color:var(--bad)}.badge.none{background:var(--dark2);color:#9c918a}
+.seg{display:flex;gap:6px;margin:4px 0 10px}
+.seg .chip{height:36px;font-size:13.5px;padding:0 12px}
 /* 메모 */
 .box{background:var(--card2);color:var(--ink);border-radius:20px;padding:14px 14px 10px;margin-bottom:12px}
 .box h4{margin:0 0 4px;font-size:17px;font-weight:900;display:flex;justify-content:space-between}
@@ -431,6 +439,7 @@ function settingsSheet(){
   openSheet('설정',`<div class="sec">${esc(c.nick||c.md)}</div><div class="menu">
   <button class="mi" data-act="caredit">이 차 정보 수정<span>${esc(carName(c))}</span></button>
   <button class="mi" data-act="additem">정비 항목 추가<span>${prof.items.length}개</span></button></div>
+  <div class="sec">참고</div><div class="menu"><button class="mi" data-act="parts">부품 수명 참고<span>일반적인 교체 시기</span></button></div>
   <div class="sec">차고</div><div class="menu"><button class="mi" data-act="caradd">새 차 추가<span>＋</span></button></div>
   <div class="sec">백업</div><div class="menu"><button class="mi" data-act="exp">백업 코드 만들기</button><button class="mi" data-act="imp">코드로 가져오기</button></div>
   <p class="hint">${esc($('sync').textContent)}</p>`);
@@ -485,6 +494,58 @@ function importData(txt){
   saveCars();render();return `차 ${nc}대 추가, ${nr}건을 가져왔어요`;
 }
 
+// ── 부품 수명 참고 (일반적인 범위, 운전 습관·환경에 따라 달라짐)
+const PARTS=[
+ {n:'배터리',lo:3,hi:5,u:'yr',kw:['배터리'],t:'더운 지역일수록 짧아요'},
+ {n:'와이퍼',lo:0.5,hi:1,u:'yr',kw:['와이퍼','바이퍼'],t:'줄무늬가 생기면 교체'},
+ {n:'브레이크 패드',lo:30000,hi:70000,kw:['브레이크 패드','브레이크패드'],t:'짐을 많이 실으면 짧아요'},
+ {n:'브레이크 로터',lo:50000,hi:80000,kw:['로터'],t:'패드 두 번 갈 때 한 번꼴'},
+ {n:'타이어',lo:40000,hi:80000,kw:['타이어 4개','타이어교체','타이어 교체','뒷타이어','앞타이어'],t:'홈 깊이 2/32인치 이하면 교체'},
+ {n:'구동 벨트 (서펜타인)',lo:60000,hi:100000,kw:['벨트'],t:'갈라짐·소음 확인'},
+ {n:'워터펌프',lo:60000,hi:100000,kw:['워터펌프'],t:'누수·소음이 신호'},
+ {n:'써모스탯',lo:80000,hi:120000,kw:['써모스탯','서모스탯','thermostat'],t:'온도계가 이상하면 의심'},
+ {n:'라디에이터·냉각 호스',lo:80000,hi:120000,kw:['라디에이터','호스'],t:'호스는 말랑하거나 부풀면 교체'},
+ {n:'발전기 (알터네이터)',lo:100000,hi:150000,kw:['발전기','알터네이터'],t:'배터리 경고등·전압 저하'},
+ {n:'시동모터',lo:100000,hi:150000,kw:['시동모터','스타터'],t:'딸깍 소리만 나면 의심'},
+ {n:'점화코일',lo:100000,hi:150000,kw:['코일'],t:'실화(미스파이어) 코드가 신호'},
+ {n:'O2 센서',lo:60000,hi:100000,kw:['O2'],t:'연비 저하·엔진 경고등'},
+ {n:'촉매 컨버터',lo:100000,hi:200000,kw:['컨버터','컨버러'],t:'보통 오래가요 · O2 센서와 함께 점검'},
+ {n:'스로틀바디',lo:100000,hi:150000,kw:['스로틀','뜨롤','트롤바디'],t:'3만 마일마다 청소하면 오래가요'},
+ {n:'연료펌프',lo:100000,hi:150000,kw:['연료펌프','fuel pump'],t:'시동 지연·가속 끊김'},
+ {n:'쇼바·스트럿',lo:50000,hi:100000,kw:['쇼바','스트럿','서스펜션'],t:'출렁거림·한쪽 마모'},
+ {n:'휠 베어링',lo:85000,hi:120000,kw:['베어링'],t:'속도 따라 커지는 웅웅 소리'},
+ {n:'CV 액슬 (등속조인트)',lo:80000,hi:120000,kw:['액슬','CV','등속'],t:'회전할 때 딱딱 소리'},
+ {n:'엔진·미션 마운트',lo:80000,hi:120000,kw:['마운트'],t:'시동·변속 때 쿵 하는 진동'},
+ {n:'타이밍 체인',lo:150000,hi:250000,kw:['타이밍'],t:'체인 방식은 보통 오래가요 · 시동 직후 잡소리 주의'},
+];
+function partState(pt){
+  const recs=prof.records.filter(r=>pt.kw.some(k=>r.name.toLowerCase().includes(k.toLowerCase())||(r.note||'').toLowerCase().includes(k.toLowerCase()))).sort((a,b)=>b.miles-a.miles||b.date.localeCompare(a.date));
+  const last=recs[0],c=carOf(cur);
+  if(pt.u==='yr'){
+    const since=last?(Date.now()-Date.parse(last.date))/(365.25*864e5):null;
+    if(since==null)return{st:'none',txt:'',last};
+    return{st:since>=pt.hi?'bad':since>=pt.lo?'warn':'ok',txt:since<1?`교체 후 ${Math.max(1,Math.round(since*12))}개월`:`교체 후 ${since.toFixed(1)}년`,last};
+  }
+  if(prof.miles==null)return{st:'none',txt:'현재 주행거리를 넣어 주세요',last};
+  if(!last)return{st:'none',txt:prof.miles>=pt.lo?'지금 주행거리가 일반 수명 범위예요 · 갈았는지 모르면 한 번 점검해 보세요':'아직 여유 있는 주행거리예요',last};
+  const used=prof.miles-last.miles,st=used>=pt.hi?'bad':used>=pt.lo?'warn':'ok';
+  return{st,txt:'교체 후 '+fmt(Math.max(0,used))+' 마일',last};
+}
+const PLBL={bad:'점검 권장',warn:'수명 범위',ok:'여유',none:'기록 없음'};
+function partsSheet(f){
+  const rows=PARTS.map(pt=>({pt,...partState(pt)}));
+  const order={bad:0,warn:1,none:2,ok:3};
+  const show=rows.filter(r=>f==='all'||r.st===f||(f==='warn'&&r.st==='bad')).sort((a,b)=>order[a.st]-order[b.st]||a.pt.lo-b.pt.lo);
+  const cnt=k=>rows.filter(r=>r.st===k).length;
+  const c=carOf(cur);
+  openSheet('부품 수명 참고',`<p class="hint" style="margin:0 0 10px">${esc(c.nick||c.md)} 기준이에요. 일반적인 수명 범위라서 운전 습관·짐·날씨에 따라 달라요. 정비 일정에 들어가지 않는 부품을 참고하실 때 보세요.</p>
+  <div class="seg"><button class="chip${f==='all'?' on':''}" data-act="pf" data-f="all">전체</button><button class="chip${f==='warn'?' on':''}" data-act="pf" data-f="warn">점검·수명 범위 ${cnt('bad')+cnt('warn')}</button><button class="chip${f==='ok'?' on':''}" data-act="pf" data-f="ok">여유 ${cnt('ok')}</button><button class="chip${f==='none'?' on':''}" data-act="pf" data-f="none">기록 없음 ${cnt('none')}</button></div>
+  <div>${show.map(r=>`<div class="pl"><b>${esc(r.pt.n)}</b><span class="rg">${r.pt.u==='yr'?(r.pt.hi<=1?`${Math.round(r.pt.lo*12)}~${Math.round(r.pt.hi*12)}개월`:`${r.pt.lo}~${r.pt.hi}년`):`${fmt(r.pt.lo/1000)}k~${fmt(r.pt.hi/1000)}k 마일`}</span>
+    <span class="sm"><span class="badge ${r.st}">${PLBL[r.st]}</span>${esc(r.txt)}${r.last?` · 마지막 ${esc(r.last.date)}`:''}</span>
+    <span class="sm">${esc(r.pt.t)}</span></div>`).join('')||'<p class="hint">해당하는 부품이 없어요</p>'}</div>
+  <p class="hint">상태는 교체 기록이 있는 부품만 계산해요. 예전에 갈았던 부품은 ＋ 정비했어요의 "그 밖의 작업"에 부품 이름을 적어 두면 여기에 반영돼요.</p>`);
+}
+
 // ── 시트 안 버튼
 sheet.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,ix=b.dataset.ix!=null?+b.dataset.ix:null;
@@ -493,6 +554,8 @@ sheet.addEventListener('click',async e=>{
   else if(a==='edit')editSheet(ix);
   else if(a==='rmitem'){if(b.dataset.sure){prof.items.splice(ix,1);save();closeSheet();render();toast('항목을 지웠어요')}else{b.dataset.sure=1;b.textContent='한 번 더 누르면 삭제'}}
   else if(a==='rmrec'){const r=prof.records.find(x=>x.id===b.dataset.id);prof.records=prof.records.filter(x=>x.id!==b.dataset.id);if(r)rebuildLast(r.k);save();render();groupSheet(b.dataset.g);toast('기록을 지웠어요')}
+  else if(a==='parts')partsSheet('all');
+  else if(a==='pf')partsSheet(b.dataset.f);
   else if(a==='caredit')carSheet(true);
   else if(a==='caradd')carSheet(false);
   else if(a==='additem')editSheet(null);
