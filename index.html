@@ -111,6 +111,20 @@ h3{font-size:30px;font-weight:900;margin:0;letter-spacing:-.5px}
 .x{width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:var(--sub);font-size:22px;cursor:pointer}
 .empty2{color:var(--sub);font-size:15px;background:var(--card2);border-radius:16px;padding:18px;text-align:center}
 @media(max-width:400px){.form .f{grid-template-columns:minmax(0,1fr)}}
+.lst{background:var(--card2);border-radius:20px;padding:14px 14px 10px;margin-top:12px}
+.lst h4{margin:0 0 6px;font-size:17px;font-weight:900;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lst h4 small{font-size:13px;color:var(--sub);font-weight:700}
+.ci{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid #c3d2bd}
+.ci:first-of-type{border-top:0}
+.ci label{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px;padding:6px 0}
+.ci input{width:22px;height:22px;accent-color:#c96a1c;flex:none;color-scheme:light}
+.ci.done label span{text-decoration:line-through;color:#7f8f7b}
+.ci .x{width:36px;height:36px;font-size:18px}
+.addl{display:flex;gap:8px;margin-top:8px}
+.addl input{flex:1;height:44px;border-radius:12px;border:1px solid #a9bba2;background:#fff8;font:16px "Noto Sans KR",sans-serif;padding:0 12px;color:var(--ink)}
+.addl .b{background:var(--dark)}
+.mlab{display:block;font-size:14px;font-weight:700;color:var(--sub);margin:16px 2px 6px}
+#memo{width:100%;border-radius:16px;border:1px solid #a9bba2;background:var(--card2);color:var(--ink);font:16px/1.55 "Noto Sans KR",sans-serif;padding:12px 14px;resize:vertical}
 #bkta{width:100%;border-radius:12px;border:1px solid #4a423d;background:var(--dark2);color:#f2eee9;font:13px/1.4 ui-monospace,Menlo,monospace;padding:10px;resize:vertical}
 .bk .btns{margin-top:4px}
 .note{font-size:12.5px;color:var(--sub);margin:14px 2px 0}
@@ -168,6 +182,14 @@ h3{font-size:30px;font-weight:900;margin:0;letter-spacing:-.5px}
       <div class="btns"><button class="b p" type="submit">기록 저장</button><button class="b" type="button" id="rcancel">취소</button></div>
     </form>
     <div class="list" id="list"></div>
+  </div>
+  <hr>
+  <div class="memo">
+    <h3>메모 · 체크리스트</h3>
+    <p class="hint" id="msub"></p>
+    <div id="lists"></div>
+    <label class="mlab" for="memo">자유 메모</label>
+    <textarea id="memo" rows="5" placeholder="부품 번호, 정비소 연락처, 주의할 점 등"></textarea>
   </div>
   <hr>
   <div class="bk">
@@ -243,6 +265,8 @@ function build(y,m,d){
   if(hit)return{miles:null,eng:hit.eng,known:true,records:[],items:hit.items.map(i=>({...i,tools:[...i.tools],last:null}))};
   return{miles:null,known:false,records:[],items:BLANK.map(([k,n,iv])=>T(k,n,iv,'','','',[],'')).map(i=>({...i,last:null}))};
 }
+const DEFLISTS=()=>[{title:'차에 챙길 것',items:[]},{title:'점검·주의할 부품',items:[]}];
+function fixProf(p){p.records=p.records||[];p.lists=Array.isArray(p.lists)&&p.lists.length?p.lists:DEFLISTS();p.memo=typeof p.memo==='string'?p.memo:'';return p}
 const carOf=id=>cars.find(c=>c.id===id);
 const carName=c=>`${c.y} ${c.mk} ${c.md}`;
 function saveCars(){ST.set('maint:cars',cars);ST.set('maint:cur',cur)}
@@ -250,7 +274,7 @@ function load(id){
   cur=id;const c=carOf(id);key='maint:car:'+id;
   prof=ST.get(key);
   if(!prof){prof=build(c.y,c.mk,c.md);save()}
-  prof.records=prof.records||[];
+  fixProf(prof);
   saveCars();openK=null;editK=null;render();showForm(false);
 }
 function profOf(c){return c.id===cur?prof:ST.get('maint:car:'+c.id)}
@@ -329,6 +353,9 @@ function render(){
     return `<div class="row${op?' open':''}"><button data-a="tog" data-k="${esc(i.k)}" aria-expanded="${op}"><span class="d"></span><span class="t">${esc(i.n)}</span><span class="badge ${c} s">${t}</span><span class="c"></span></button><div class="body">${body}</div></div>`;
   }).join('');
   $('ri').innerHTML=prof.items.map((i,ix)=>`<option value="${ix}">${esc(i.n)}</option>`).join('')+'<option value="etc">기타</option>';
+  $('msub').textContent=`${carOf(cur).nick||carOf(cur).md} 전용이에요. 누르면 체크되고, 입력하면 바로 저장돼요.`;
+  $('lists').innerHTML=prof.lists.map((L,li)=>`<div class="lst"><h4>${esc(L.title)}<small>${L.items.filter(i=>i.done).length}/${L.items.length}</small></h4>${L.items.map((it,ii)=>`<div class="ci${it.done?' done':''}"><label><input type="checkbox" data-l="${li}" data-i="${ii}"${it.done?' checked':''}><span>${esc(it.t)}</span></label><button class="x" data-ld="${li}" data-i="${ii}" aria-label="항목 삭제">×</button></div>`).join('')}<form class="addl" data-l="${li}"><input placeholder="항목 추가" aria-label="${esc(L.title)}에 항목 추가"><button class="b" type="submit">추가</button></form></div>`).join('');
+  if(document.activeElement!==$('memo'))$('memo').value=prof.memo;
   const R=[...prof.records].sort((a,b)=>b.date.localeCompare(a.date)||b.miles-a.miles);
   $('list').innerHTML=R.length?R.map(r=>{const[y,m,d]=r.date.split('-');return `<div class="it"><div class="dt">${esc(y)}<b>${esc(+m)}/${esc(+d)}</b></div><div><div class="nm">${esc(r.name)}</div><div class="sm">${fmt(r.miles)} 마일${r.note?' · '+esc(r.note):''}</div></div><button class="x" data-del="${esc(r.id)}" aria-label="기록 삭제">×</button></div>`}).join(''):'<div class="empty2">아직 기록이 없어요. ＋ 기록 추가를 눌러 첫 정비를 남겨 보세요.</div>';
 }
@@ -337,6 +364,10 @@ function showForm(on){$('form').classList.toggle('on',on);$('addb').setAttribute
 const num=s=>{const d=String(s).replace(/[^\d]/g,'');return d?+d:null};
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1600)}
 
+$('lists').addEventListener('change',e=>{const c=e.target;if(c.dataset.l==null)return;prof.lists[+c.dataset.l].items[+c.dataset.i].done=c.checked;save();render()});
+$('lists').addEventListener('click',e=>{const b=e.target.closest('[data-ld]');if(!b)return;prof.lists[+b.dataset.ld].items.splice(+b.dataset.i,1);save();render()});
+$('lists').addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=f.querySelector('input').value.trim();if(!v)return;const li=+f.dataset.l;prof.lists[li].items.push({t:v,done:false});save();render();const nf=$('lists').querySelector(`form[data-l="${li}"] input`);if(nf)nf.focus()});
+$('memo').addEventListener('input',e=>{prof.memo=e.target.value;save()});
 $('addb').onclick=()=>showForm(!$('form').classList.contains('on'));
 $('rcancel').onclick=()=>showForm(false);
 $('form').addEventListener('submit',e=>{
@@ -442,10 +473,17 @@ function importData(txt){
       if(it&&(it.last==null||miles>it.last))it.last=miles;
       if(p.miles==null||miles>p.miles)p.miles=miles;
     }
+    fixProf(p);
+    for(const L of (Array.isArray(ip.lists)?ip.lists:[])){
+      const title=String(L.title||'목록');let t=p.lists.find(x=>x.title===title);
+      if(!t){t={title,items:[]};p.lists.push(t)}
+      for(const it of (L.items||[])){const tx=String(it.t||it||'').trim();if(tx&&!t.items.some(x=>x.t===tx)){t.items.push({t:tx,done:!!it.done});nr++}}
+    }
+    if(ip.memo&&!p.memo.includes(String(ip.memo).trim()))p.memo=(p.memo?p.memo+'\n\n':'')+String(ip.memo).trim();
     const pm=num(ip.miles??ic.miles);if(pm!=null&&(p.miles==null||pm>p.miles))p.miles=pm;
     ST.set('maint:car:'+c.id,p);if(c.id===cur)prof=p;
   }
-  saveCars();render();return `차 ${nc}대 추가, 기록 ${nr}건을 가져왔어요`;
+  saveCars();render();return `차 ${nc}대 추가, ${nr}건을 가져왔어요`;
 }
 $('expb').onclick=()=>openBk(bkMode==='exp'?null:'exp');
 $('impb').onclick=()=>openBk(bkMode==='imp'?null:'imp');
