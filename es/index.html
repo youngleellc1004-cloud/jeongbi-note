@@ -147,6 +147,7 @@ dt{color:#9c918a}dd{margin:0;overflow-wrap:anywhere}
 .rr{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);min-height:52px}
 .rr:first-of-type{border-top:0}
 .rr div{flex:1}.rr small{display:block;color:#9c918a}
+.don{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:14px;background:#ffc439;color:#14213d;font-weight:900;text-decoration:none;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:calc(140px + var(--safe-b));transform:translateX(-50%) translateY(10px);background:#f2eee9;color:#1b1714;padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20;white-space:nowrap}
 .toast.on{opacity:1;transform:translateX(-50%)}
 [hidden]{display:none!important}
@@ -170,6 +171,8 @@ dt{color:#9c918a}dd{margin:0;overflow-wrap:anywhere}
       <button class="b p" id="wadd" style="width:100%">＋ Agregar vehículo</button>
     </div>
     <p class="hint">Todo se guarda en este teléfono. Puedes agregar varios vehículos.</p>
+    <div class="card" style="margin-top:18px"><h3>Esta app es gratis</h3><p class="s">Sin anuncios y tus datos se quedan en tu teléfono. Si te ayuda, puedes apoyarla con lo que quieras.</p><a class="don" href="https://www.paypal.me/Woonsig" target="_blank" rel="noopener">☕ Apoya este proyecto · PayPal</a></div>
+    <p class="hint" style="font-size:12.5px">Los intervalos son una guía general. Siempre manda el manual de tu vehículo.</p>
   </section>
   <section id="v-home" hidden>
     <div class="mile">
@@ -487,7 +490,8 @@ function settingsSheet(){
   <div class="sec">Referencia</div><div class="menu"><button class="mi" data-act="parts">Vida útil de partes<span>Cuándo se cambian</span></button></div>
   <div class="sec">Mis vehículos</div><div class="menu"><button class="mi" data-act="caradd">Agregar vehículo<span>＋</span></button></div>
   <div class="sec">Copia de seguridad</div><div class="menu"><button class="mi" data-act="exp">Crear código de respaldo</button><button class="mi" data-act="imp">Importar con código</button></div>
-  <p class="hint">${esc($('sync').textContent)}</p>`);
+  <div class="sec">Apoyo</div><p class="hint" style="margin:0 2px 0">Esta app es gratis y sin anuncios. Si te sirve, cualquier apoyo ayuda a mantenerla.</p><a class="don" href="https://www.paypal.me/Woonsig" target="_blank" rel="noopener">☕ Apoya este proyecto · PayPal</a>
+  <p class="hint">${esc($('sync').textContent)}</p><p class="hint" style="font-size:12.5px">Los intervalos son una guía general. Siempre manda el manual de tu vehículo.</p>`);
 }
 const yrs=()=>{let o='';for(let y=2027;y>=1995;y--)o+=`<option value="${y}">${y}</option>`;return o};
 function carSheet(edit){
