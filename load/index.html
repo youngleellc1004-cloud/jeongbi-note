@@ -210,6 +210,8 @@ $('gps').onclick=()=>{
 };
 $('clr').onclick=()=>{hist=[];ST.set('lc:hist',hist);renderHist()};
 renderBase();renderHist();
+// 단축어에서 넘어온 글자(?t=...)가 있으면 바로 계산
+try{const sp=new URLSearchParams(location.search),t=sp.get('t');if(t){$('txt').value=t;history.replaceState(null,'',location.pathname);run()}}catch(e){}
 }
 </script>
 </body>
