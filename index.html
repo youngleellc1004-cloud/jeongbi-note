@@ -74,7 +74,7 @@ button{cursor:pointer}
 .card h3{margin:0 0 2px;font-size:18px;font-weight:900}
 .card .s{color:#9c918a;font-size:14px;margin:0 0 10px}
 .big{font-size:28px;font-weight:900;color:#f2eee9;line-height:1.1}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .kpi{background:var(--dark);border-radius:16px;padding:12px}
 .kpi small{display:block;color:#9c918a;font-size:12px;font-weight:700}
 .kpi b{font-size:20px;font-weight:900;white-space:nowrap}
@@ -151,6 +151,9 @@ dt{color:#9c918a}dd{margin:0;overflow-wrap:anywhere}
 .rr{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);min-height:52px}
 .rr:first-of-type{border-top:0}
 .rr div{flex:1}.rr small{display:block;color:#9c918a}
+.cost{color:#f3b27a;font-weight:900}
+.yrow{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;font-size:14.5px}
+.yrow .bb{height:10px;border-radius:9px;background:var(--line);overflow:hidden}.yrow .bb i{display:block;height:100%;background:var(--or);border-radius:9px}
 .toast{position:fixed;left:50%;bottom:calc(140px + var(--safe-b));transform:translateX(-50%) translateY(10px);background:#f2eee9;color:#1b1714;padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20;white-space:nowrap}
 .toast.on{opacity:1;transform:translateX(-50%)}
 [hidden]{display:none!important}
@@ -182,6 +185,7 @@ dt{color:#9c918a}dd{margin:0;overflow-wrap:anywhere}
   </section>
   <section id="v-stat" hidden>
     <div class="kpis" id="kpis"></div>
+    <div class="card"><h3>정비 비용</h3><p class="s" id="gs"></p><div id="gy"></div></div>
     <div class="card"><h3>주행거리 추이</h3><p class="s" id="trs"></p><div class="fig" id="trend"></div></div>
     <div class="card"><h3>교체 간격</h3><p class="s">기록 사이에 몇 마일을 탔는지 보여줘요</p><div class="flt" id="sflt" style="margin-top:0"></div><div class="fig" id="ivfig"></div><div class="leg" id="ivleg"></div><p class="s" id="ivtxt" style="margin:10px 0 0"></p></div>
     <div class="card"><h3>항목별 요약</h3><p class="s">권장 = 제조사 정비 일정 기준</p><table class="tbl"><thead><tr><th>항목</th><th>횟수</th><th>평균 간격</th><th>내 주기</th><th>권장</th></tr></thead><tbody id="stbl"></tbody></table></div>
@@ -247,6 +251,8 @@ const DB={
 };
 const BLANK=[['oil','엔진오일',5000],['atf','트랜스미션',60000],['diff','디퍼렌셜',60000],['spark','스파크 플러그',100000],['tire','타이어 로테이션',6000],['cool','쿨런트',100000],['air','엔진 에어필터',15000],['cabin','실내 에어필터',15000],['brake','브레이크액',30000]];
 const $=id=>document.getElementById(id);
+const money=n=>'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:(n%1?2:0),maximumFractionDigits:2});
+const numd=s=>{const t=String(s??'').replace(/[^\d.]/g,'');const v=parseFloat(t);return isNaN(v)?null:Math.round(v*100)/100};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n).toLocaleString('en-US');
 const num=s=>{const d=String(s??'').replace(/[^\d]/g,'');return d?+d:null};
@@ -338,8 +344,8 @@ function renderLog(){
   const R=prof.records.filter(r=>logF==='all'||r.name===logF).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.miles-a.miles);
   const groups=[];for(const r of R){const g=groups[groups.length-1];if(g&&g.date===r.date&&g.miles===r.miles)g.rs.push(r);else groups.push({date:r.date,miles:r.miles,rs:[r]})}
   let yr='';
-  $('log').innerHTML=groups.length?groups.map(g=>{const [y,m,d]=g.date.split('-');const head=y!==yr?`<div class="yr">${esc(y)}년</div>`:'';yr=y;const notes=g.rs.map(r=>r.note).filter(Boolean);
-    return head+`<button class="lg" data-g="${esc(g.date+'|'+g.miles)}" style="margin-bottom:8px"><span class="d">${esc(+m)}월<b>${esc(+d)}</b></span><span><span class="w">${g.rs.map(r=>`<span class="tag${r.k!=='etc'?' or':''}">${esc(r.name)}</span>`).join('')}</span><span class="m">${fmt(g.miles)} 마일${notes.length?' · '+esc(notes.join(' · ')):''}</span></span></button>`}).join(''):'<p class="hint">아직 기록이 없어요. 아래 ＋ 정비했어요를 눌러 남겨 보세요.</p>';
+  $('log').innerHTML=groups.length?groups.map(g=>{const [y,m,d]=g.date.split('-');const head=y!==yr?`<div class="yr">${esc(y)}년</div>`:'';yr=y;const notes=g.rs.map(r=>r.note).filter(Boolean);const gc=g.rs.reduce((t,r)=>t+(+r.cost||0),0);
+    return head+`<button class="lg" data-g="${esc(g.date+'|'+g.miles)}" style="margin-bottom:8px"><span class="d">${esc(+m)}월<b>${esc(+d)}</b></span><span><span class="w">${g.rs.map(r=>`<span class="tag${r.k!=='etc'?' or':''}">${esc(r.name)}</span>`).join('')}</span><span class="m">${gc?`<span class="cost">${money(gc)}</span> · `:''}${fmt(g.miles)} 마일${notes.length?' · '+esc(notes.join(' · ')):''}</span></span></button>`}).join(''):'<p class="hint">아직 기록이 없어요. 아래 ＋ 정비했어요를 눌러 남겨 보세요.</p>';
 }
 function renderMemo(){
   $('lists').innerHTML=prof.lists.map((L,li)=>`<div class="box"><h4>${esc(L.title)}<small>${L.items.filter(i=>i.done).length}/${L.items.length}</small></h4>${L.items.map((it,ii)=>`<div class="ci${it.done?' done':''}"><label><input type="checkbox" data-l="${li}" data-i="${ii}"${it.done?' checked':''}><span>${esc(it.t)}</span></label><button class="x" data-ld="${li}" data-i="${ii}" aria-label="삭제">×</button></div>`).join('')}<form class="addl" data-l="${li}"><input placeholder="항목 추가" aria-label="${esc(L.title)}에 추가"></form></div>`).join('');
@@ -358,9 +364,18 @@ function renderStat(){
   if(p.miles!=null&&pts.length&&p.miles>pts[pts.length-1].m)pts.push({t:Date.parse(today()),m:p.miles,now:1});
   let perMo=null;if(pts.length>1){const a=pts[0],b=pts[pts.length-1],mo=(b.t-a.t)/(30.44*864e5);if(mo>=1)perMo=Math.round((b.m-a.m)/mo)}
   const oilIv=intervalsOf(p,'oil');const oilAvg=oilIv.length?Math.round(oilIv.reduce((s,x)=>s+x.d,0)/oilIv.length):null;
-  $('kpis').innerHTML=`<div class="kpi"><small>정비 기록</small><b>${fmt(p.records.length)}건</b></div><div class="kpi"><small>한 달 주행</small><b>${perMo!=null?'약 '+fmt(perMo):'–'}</b></div><div class="kpi"><small>오일 평균 간격</small><b>${oilAvg!=null?fmt(oilAvg):'–'}</b></div>`;
+  const yNow=today().slice(0,4),spent=p.records.reduce((t,r)=>t+(+r.cost||0),0),spentY=p.records.filter(r=>r.date.startsWith(yNow)).reduce((t,r)=>t+(+r.cost||0),0);
+  $('kpis').innerHTML=`<div class="kpi"><small>정비 기록</small><b>${fmt(p.records.length)}건</b></div><div class="kpi"><small>한 달 주행</small><b>${perMo!=null?'약 '+fmt(perMo):'–'}</b></div><div class="kpi"><small>${yNow}년 정비비</small><b>${spentY?money(spentY):'–'}</b></div><div class="kpi"><small>오일 평균 간격</small><b>${oilAvg!=null?fmt(oilAvg):'–'}</b></div>`;
   $('trs').textContent=pts.length>1?`${R[0].date.slice(0,7).replace('-','년 ')}월부터 ${fmt(pts[pts.length-1].m-pts[0].m)} 마일${perMo?` · 한 달에 약 ${fmt(perMo)} 마일`:''}`:'기록이 두 개 이상 쌓이면 그래프가 그려져요';
   drawTrend(pts);
+  { const visits=new Map();for(const r of p.records){if(!(+r.cost))continue;const k=r.date+'|'+r.miles;visits.set(k,(visits.get(k)||0)+(+r.cost))}
+    const byY=new Map();for(const r of p.records){if(+r.cost){const y=r.date.slice(0,4);byY.set(y,(byY.get(y)||0)+(+r.cost))}}
+    const ys=[...byY].sort((a,b)=>b[0].localeCompare(a[0])),mx=Math.max(1,...ys.map(x=>x[1]));
+    const d12=new Date();d12.setFullYear(d12.getFullYear()-1);const s12=d12.toISOString().slice(0,10);const last12=p.records.filter(r=>r.date>=s12).reduce((t,r)=>t+(+r.cost||0),0);
+    const permi=(()=>{if(!visits.size)return null;const ms=p.records.map(r=>r.miles);const span=Math.max(...ms,p.miles||0)-Math.min(...ms);return span>500?spent/span:null})();
+    $('gs').textContent=spent?`총 ${money(spent)} · 최근 12개월 ${money(last12)} · 한 번에 평균 ${money(Math.round(spent/visits.size))}${permi?` · 마일당 ${money(Math.round(permi*100)/100)}`:''}`:'정비를 기록할 때 비용을 넣으면 여기서 얼마 썼는지 보여요.';
+    $('gy').innerHTML=ys.map(([y,v])=>`<div class="yrow"><b>${esc(y)}년</b><span class="bb"><i style="width:${Math.max(3,Math.round(v/mx*100))}%"></i></span><span>${money(v)}</span></div>`).join('');
+  }
   // 항목 칩
   const ks=p.items.filter(i=>p.records.some(r=>r.k===i.k));
   if(!ks.find(i=>i.k===statK))statK=(ks.find(i=>i.k==='oil')||ks[0]||{}).k||null;
@@ -455,21 +470,26 @@ function logSheet(pre){
   <div class="two"><label>날짜<input type="date" name="date" value="${today()}" required></label><label>정비한 마일<input name="miles" inputmode="numeric" value="${prof.miles!=null?fmt(prof.miles):''}" required></label></div>
   <div><div class="sec">무엇을 했나요? (여러 개 선택)</div><div class="picks" id="picks">${prof.items.map((i,ix)=>({i,ix})).sort((a,b)=>(a.i.iv||1e9)-(b.i.iv||1e9)).map(({i,ix})=>`<button type="button" class="pk${picked.has(ix)?' on':''}" data-pk="${ix}" aria-pressed="${picked.has(ix)}">${esc(i.n)}</button>`).join('')}</div></div>
   <label>그 밖의 작업 (선택)<input name="etc" placeholder="예: 와이퍼 교체, 타이어 4개"></label>
+  <label>총비용 $ (선택)<input name="cost" inputmode="decimal" placeholder="예: 65"></label>
   <label>메모 (선택)<input name="note" placeholder="예: 필터 같이, 트릿먼트"></label>
   <button class="b p" type="submit">기록 저장</button></form>`);
   $('picks').onclick=e=>{const b=e.target.closest('[data-pk]');if(!b)return;const ix=+b.dataset.pk;picked.has(ix)?picked.delete(ix):picked.add(ix);b.classList.toggle('on');b.setAttribute('aria-pressed',picked.has(ix))};
   $('lf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const miles=num(f.get('miles')),date=String(f.get('date')||today()),note=String(f.get('note')||'').trim(),etc=String(f.get('etc')||'').trim();
     if(miles==null){toast('정비한 마일을 넣어 주세요');return}
     if(!picked.size&&!etc){toast('한 가지 이상 골라 주세요');return}
-    for(const ix of picked){const i=prof.items[ix];prof.records.push({id:uid('r'),date,k:i.k,name:i.n,miles,note});if(i.last==null||miles>=i.last)i.last=miles}
-    if(etc)prof.records.push({id:uid('r'),date,k:'etc',name:etc,miles,note:picked.size?'':note});
+    const cost=numd(f.get('cost'));let first=true;const cf=()=>{const c=first&&cost?cost:0;first=false;return c};
+    for(const ix of picked){const i=prof.items[ix];prof.records.push({id:uid('r'),date,k:i.k,name:i.n,miles,note,cost:cf()});if(i.last==null||miles>=i.last)i.last=miles}
+    if(etc)prof.records.push({id:uid('r'),date,k:'etc',name:etc,miles,note:picked.size?'':note,cost:cf()});
     if(prof.miles==null||miles>prof.miles)prof.miles=miles;
     save();closeSheet();render();toast(`${picked.size+(etc?1:0)}건 기록했어요`)};
 }
 function groupSheet(gk){
   const [date,mi]=gk.split('|'),rs=prof.records.filter(r=>r.date===date&&r.miles===+mi);
   if(!rs.length){closeSheet();return}
-  openSheet(`${esc(date)}`,`<p class="stl" style="color:#9c918a">${fmt(+mi)} 마일</p><div>${rs.map(r=>`<div class="rr"><div>${esc(r.name)}${r.note?`<small>${esc(r.note)}</small>`:''}</div><button class="x" style="color:var(--bad)" data-act="rmrec" data-id="${esc(r.id)}" data-g="${esc(gk)}" aria-label="삭제">×</button></div>`).join('')}</div>`);
+  const gc=rs.reduce((t,r)=>t+(+r.cost||0),0);
+  openSheet(`${esc(date)}`,`<p class="stl" style="color:#9c918a">${fmt(+mi)} 마일</p>
+  <form class="f" id="gcf" style="margin-bottom:8px"><div class="two" style="align-items:end"><label>이번 정비 비용 $<input name="c" inputmode="decimal" value="${gc?gc:''}" placeholder="0"></label><button class="b" type="submit">비용 저장</button></div></form><div>${rs.map(r=>`<div class="rr"><div>${esc(r.name)}${r.note?`<small>${esc(r.note)}</small>`:''}</div><button class="x" style="color:var(--bad)" data-act="rmrec" data-id="${esc(r.id)}" data-g="${esc(gk)}" aria-label="삭제">×</button></div>`).join('')}</div>`);
+  $('gcf').onsubmit=e=>{e.preventDefault();const c=numd(new FormData(e.target).get('c'))||0;rs.forEach((r,j)=>r.cost=j===0?c:0);save();render();toast(c?'비용 저장: '+money(c):'비용을 지웠어요')};
 }
 function rebuildLast(k){const i=prof.items.find(x=>x.k===k);if(!i)return;const ms=prof.records.filter(r=>r.k===k).map(r=>r.miles);i.last=ms.length?Math.max(...ms):i.last}
 
@@ -524,7 +544,7 @@ function importData(txt){
     if(Array.isArray(ip.items)&&ip.items.length&&!p.records.length)p.items=ip.items.map(i=>({...i,tools:Array.isArray(i.tools)?i.tools.map(String):[]}));
     for(const r of (ip.records||ic.records||[])){const miles=num(r.miles);if(miles==null||!r.date)continue;const name=String(r.name||'기타');
       if(p.records.some(x=>x.date===r.date&&x.name===name&&x.miles===miles))continue;
-      const it=p.items.find(i=>i.n===name||i.k===r.k);p.records.push({id:uid('r'),date:String(r.date),k:it?it.k:'etc',name:it?it.n:name,miles,note:String(r.note||'')});nr++;
+      const it=p.items.find(i=>i.n===name||i.k===r.k);p.records.push({id:uid('r'),date:String(r.date),k:it?it.k:'etc',name:it?it.n:name,miles,note:String(r.note||''),cost:+r.cost||0});nr++;
       if(it&&(it.last==null||miles>it.last))it.last=miles;if(p.miles==null||miles>p.miles)p.miles=miles}
     for(const L of (Array.isArray(ip.lists)?ip.lists:[])){const title=String(L.title||'목록');let t=p.lists.find(x=>x.title===title);if(!t){t={title,items:[]};p.lists.push(t)}
       for(const it of (L.items||[])){const tx=String(it.t||'').trim();if(tx&&!t.items.some(x=>x.t===tx)){t.items.push({t:tx,done:!!it.done});nr++}}}
