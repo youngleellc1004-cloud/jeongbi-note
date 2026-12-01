@@ -15,7 +15,7 @@
 <style>
 /* VOICE: 차고 벽에 붙은 정비 카드 — 짧고 분명하게
    IDEA: "다음에 뭘 갈아야 하나"가 첫 화면의 전부, 기록은 버튼 하나
-   PICTURE: 급한 순서로 늘어선 항목과 색 막대
+   PICTURE: 자주 하는 순서로 늘어선 항목과 색 막대
    COLOUR and TYPE: 거의 검정 바탕, 세이지 그린 카드, 오렌지 강조 / Noto Sans KR
    LAYOUT: 위 차 선택, 가운데 목록, 아래 탭 바 + 떠 있는 기록 버튼 */
 :root{color-scheme:dark;--bg:#141110;--card:#b9cfb0;--card2:#d6e2d0;--ink:#1d2a1d;--sub:#4c5c4a;--dark:#201c19;--dark2:#2b2522;--line:#3a332f;--or:#e08a3c;--ok:#3ccf6e;--warn:#f0a43a;--bad:#ff6a55;--safe-b:env(safe-area-inset-bottom)}
@@ -255,13 +255,52 @@ const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4)
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 let cars=[],cur=null,prof=null,key='',tab='home',logF='all';
 
+// 많이 타는 회사 — 회사별 일반 정비 일정(대략값, 엔진마다 설명서가 우선)
+const BR={
+ '토요타':{al:['toyota'],o:[10000,'0W-20 합성 (일부 엔진 0W-16)'],t:5000,a:30000,c:30000,b:30000,cl:[100000,'Toyota Super Long Life (분홍) · 이후 50,000마다'],s:120000,at:[60000,'Toyota ATF WS'],d:30000,n:'ATF·디퍼렌셜은 점검 위주, 가혹 조건이면 교체',
+  m:['Corolla','RAV4','Tundra','Highlander','4Runner','Prius','Corolla Cross','Sequoia'],tr:['타코마','Tacoma','Tundra','4Runner','Sequoia']},
+ '혼다':{al:['honda'],o:[7500,'0W-20 합성'],t:7500,a:30000,c:15000,b:36000,cl:[120000,'Honda Type 2 (파랑) · 이후 60,000마다'],s:100000,at:[30000,'Honda ATF DW-1 / HCF-2 (CVT)'],d:60000,n:'정비 알림(Maintenance Minder)을 따르세요',
+  m:['HR-V','Pilot','Odyssey','Ridgeline','Passport','Fit'],tr:['Ridgeline','Pilot','Passport']},
+ '쉐보레':{al:['chevrolet','chevy'],o:[7500,'0W-20 dexos1 (엔진별)'],t:7500,a:45000,c:22500,b:60000,cl:[150000,'Dex-Cool (주황)'],s:97500,at:[97500,'Dexron VI / Dexron ULV (10단)'],d:97500,n:'오일 수명 모니터를 따르세요',
+  m:['Silverado 2500HD','Equinox','Malibu','Tahoe','Suburban','Traverse','Trax','Colorado','Cruze','Impala'],tr:['실버라도 1500','익스프레스 2500','Silverado 2500HD','Tahoe','Suburban','Colorado']},
+ '포드':{al:['ford'],o:[7500,'5W-20 또는 5W-30 (엔진별)'],t:7500,a:30000,c:20000,b:36000,cl:[100000,'Motorcraft (주황 또는 노랑, 연식별)'],s:100000,at:[150000,'Motorcraft MERCON LV / ULV'],d:150000,n:'오일 수명 모니터를 따르세요',
+  m:['F-250','Ranger','Maverick','Explorer','Expedition','Bronco','Bronco Sport','Edge','Mustang','Fusion','Focus','Transit','Transit Connect'],tr:['F-150','F-250','Ranger','Explorer','Expedition','Bronco','Mustang','Transit','트랜짓 150']},
+ '닛산':{al:['nissan'],o:[5000,'0W-20 합성'],t:5000,a:30000,c:15000,b:30000,cl:[105000,'Nissan Long Life (파랑)'],s:105000,at:[60000,'Nissan NS-3 (CVT) / Matic S'],d:30000,n:'CVT는 오일을 제때 갈면 오래가요',
+  m:['Altima','Sentra','Versa','Rogue','Kicks','Murano','Pathfinder','Frontier','Titan','Maxima','NV200'],tr:['Frontier','Titan']},
+ '현대':{al:['hyundai'],o:[7500,'5W-20 또는 0W-20 (엔진별)'],t:7500,a:30000,c:15000,b:30000,cl:[120000,'Hyundai Long Life (초록)'],s:97500,at:[60000,'Hyundai SP-IV'],d:60000,n:'',
+  m:['Santa Fe','Kona','Accent','Palisade','Venue','Santa Cruz'],tr:[]},
+ '기아':{al:['kia'],o:[7500,'5W-20 또는 0W-20 (엔진별)'],t:7500,a:30000,c:15000,b:30000,cl:[120000,'Kia Long Life (초록)'],s:97500,at:[60000,'Kia SP-IV'],d:60000,n:'',
+  m:['Forte','K5','Optima','Soul','Telluride','Rio','Seltos','Carnival'],tr:[]},
+ '지프':{al:['jeep'],o:[10000,'0W-20 또는 5W-20 (엔진별)'],t:7500,a:30000,c:20000,b:30000,cl:[150000,'Mopar OAT (10년 / 150,000)'],s:100000,at:[100000,'Mopar ZF 8·9단 / ATF+4'],d:60000,n:'오일 교환 알림을 따르세요',
+  m:['Wrangler','Grand Cherokee','Cherokee','Compass','Renegade','Gladiator'],tr:['Wrangler','Grand Cherokee','Gladiator']},
+ 'GMC':{al:['gmc'],o:[7500,'0W-20 dexos1 (엔진별)'],t:7500,a:45000,c:22500,b:60000,cl:[150000,'Dex-Cool (주황)'],s:97500,at:[97500,'Dexron VI / Dexron ULV (10단)'],d:97500,n:'오일 수명 모니터를 따르세요',
+  m:['Sierra 1500','Sierra 2500HD','Yukon','Acadia','Terrain','Canyon','Savana'],tr:['Sierra 1500','Sierra 2500HD','Yukon','Canyon','Savana']},
+ '램':{al:['ram'],o:[10000,'0W-20 또는 5W-20 (엔진별)'],t:7500,a:30000,c:20000,b:30000,cl:[150000,'Mopar OAT (10년 / 150,000)'],s:100000,at:[100000,'Mopar ZF 8단 / ATF+4'],d:60000,n:'오일 교환 알림을 따르세요',
+  m:['1500','2500','3500','ProMaster'],tr:['1500','2500','3500']},
+ '닷지':{al:['dodge'],o:[10000,'0W-20 또는 5W-20 (엔진별)'],t:7500,a:30000,c:20000,b:30000,cl:[150000,'Mopar OAT (10년 / 150,000)'],s:100000,at:[100000,'Mopar ZF 8단 / ATF+4'],d:60000,n:'오일 교환 알림을 따르세요',
+  m:['Charger','Challenger','Durango','Grand Caravan','Journey'],tr:['Charger','Challenger','Durango']},
+ '마쓰다':{al:['mazda','마즈다'],o:[7500,'0W-20 합성'],t:7500,a:30000,c:20000,b:36000,cl:[120000,'Mazda FL22'],s:75000,at:[60000,'Mazda ATF FZ'],d:60000,n:'',
+  m:['Mazda3','CX-5','CX-30','CX-50','CX-9','CX-90','Mazda6'],tr:[]}
+};
+for(const [mk,b] of Object.entries(BR)){DB[mk]=DB[mk]||{};for(const md of b.m)if(!DB[mk][md])DB[mk][md]=[]}
+const findMk=m=>{const t=String(m||'').trim().toLowerCase();return Object.keys(BR).find(k=>k.toLowerCase()===t||BR[k].al.includes(t))};
+function brandItems(mk,md){const b=BR[mk],src=mk+' 일반 정비 일정 (대략)',truck=b.tr.some(x=>x.toLowerCase()===String(md||'').trim().toLowerCase());
+  const it=(k,n,iv,fluid,part,note)=>({...T(k,n,iv,fluid||'',part||'','',[],note||''),rec:iv,src,last:null});
+  const L=[it('oil','엔진오일',b.o[0],b.o[1],'오일 필터는 매번 새것으로',b.n),it('tire','타이어 로테이션',b.t,'공기압: 운전석 도어 라벨 기준'),
+   it('cabin','실내 에어필터',b.c),it('air','엔진 에어필터',b.a,'','','먼지 많은 길이면 더 자주'),it('brake','브레이크액',b.b,'DOT 3 또는 DOT 4 (통 뚜껑 확인)'),
+   it('atf','트랜스미션',b.at[0],b.at[1],'','견인·더위·짐이 많으면 더 일찍'),it('spark','스파크 플러그',b.s),it('cool','쿨런트',b.cl[0],b.cl[1],'','엔진이 식은 뒤 작업')];
+  if(truck)L.push(it('diff','디퍼렌셜',b.d,'기어오일 (설명서 확인)','','견인·고하중 운행이 잦으면 더 일찍'));
+  return L}
+
 function build(y,m,d){
   const hit=((DB[m]||{})[d]||[]).find(e=>y>=e.y[0]&&y<=e.y[1]);
   if(hit)return{miles:null,eng:hit.eng,known:true,records:[],items:hit.items.map(i=>({...i,tools:[...i.tools],last:null}))};
+  const bm=findMk(m);if(bm)return{miles:null,known:true,records:[],items:brandItems(bm,d)};
   return{miles:null,known:false,records:[],items:BLANK.map(([k,n,iv])=>({...T(k,n,iv,'','','',[],''),last:null}))};
 }
-const DEFLISTS=()=>[{title:'차에 챙길 것',items:[]},{title:'점검·주의할 부품',items:[]}];
-function fixProf(p){p=p||{};p.items=Array.isArray(p.items)?p.items:[];p.records=Array.isArray(p.records)?p.records:[];p.lists=Array.isArray(p.lists)&&p.lists.length?p.lists:DEFLISTS();p.memo=typeof p.memo==='string'?p.memo:'';for(const i of p.items)i.tools=Array.isArray(i.tools)?i.tools:[];return p}
+const QCL=()=>({title:'빠른 점검 (자주 보는 순서)',items:['타이어 공기압','엔진오일 양','라이트: 전조등·브레이크등·깜빡이','워셔액','냉각수 양','타이어 마모','와이퍼','브레이크액 양','배터리 단자','벨트·호스'].map(t=>({t,done:false}))});
+const DEFLISTS=()=>[QCL(),{title:'차에 챙길 것',items:[]},{title:'점검·주의할 부품',items:[]}];
+function fixProf(p){p=p||{};p.items=Array.isArray(p.items)?p.items:[];p.records=Array.isArray(p.records)?p.records:[];p.lists=Array.isArray(p.lists)&&p.lists.length?p.lists:DEFLISTS();p.memo=typeof p.memo==='string'?p.memo:'';if(!p.qc){if(!p.lists.some(L=>String(L.title||'').startsWith('빠른 점검')))p.lists.unshift(QCL());p.qc=1}for(const i of p.items)i.tools=Array.isArray(i.tools)?i.tools:[];return p}
 const carOf=id=>cars.find(c=>c.id===id);
 const carName=c=>`${c.y} ${c.mk} ${c.md}`;
 function profOf(c){return c.id===cur?prof:fixProf(ST.get('maint:car:'+c.id))}
@@ -283,10 +322,10 @@ function renderHome(){
   const c=carOf(cur);
   $('carname').innerHTML=`<b>${esc(c.nick||c.md)}</b>${esc(carName(c))}`;
   if(document.activeElement!==$('mi'))$('mi').value=prof.miles==null?'':fmt(prof.miles);
-  const rows=prof.items.map((i,ix)=>({i,ix,l:left(prof,i)})).sort((a,b)=>(a.l==null)-(b.l==null)||(a.l??0)-(b.l??0));
+  const rows=prof.items.map((i,ix)=>({i,ix,l:left(prof,i)})).sort((a,b)=>(a.i.iv||1e9)-(b.i.iv||1e9));
   const need=rows.filter(r=>r.l!=null&&stat(r.l,r.i.iv)!=='ok').length;
   const known=rows.some(r=>r.l!=null);
-  $('sum').innerHTML=`<span>${need?`<b>${need}개</b> 곧 정비 필요`:known?'모두 여유 있어요':'아직 계산할 기록이 없어요'}</span><span>급한 순서</span>`;
+  $('sum').innerHTML=`<span>${need?`<b>${need}개</b> 곧 정비 필요`:known?'모두 여유 있어요':'아직 계산할 기록이 없어요'}</span><span>자주 하는 순서</span>`;
   $('items').innerHTML=rows.map(({i,ix,l})=>{
     const s=stat(l,i.iv),used=l==null?0:Math.min(100,Math.max(4,Math.round((1-l/i.iv)*100)));
     return `<button class="it" data-ix="${ix}"><span class="t"><span class="n">${esc(i.n)}</span><span class="r ${s}">${rtext(l)}</span></span><span class="bar"><i class="${s}" style="width:${l==null?0:used}%"></i></span></button>`}).join('');
@@ -414,7 +453,7 @@ function logSheet(pre){
   const picked=new Set(pre!=null?[pre]:[]);
   openSheet('정비 기록',`<form class="f" id="lf">
   <div class="two"><label>날짜<input type="date" name="date" value="${today()}" required></label><label>정비한 마일<input name="miles" inputmode="numeric" value="${prof.miles!=null?fmt(prof.miles):''}" required></label></div>
-  <div><div class="sec">무엇을 했나요? (여러 개 선택)</div><div class="picks" id="picks">${prof.items.map((i,ix)=>`<button type="button" class="pk${picked.has(ix)?' on':''}" data-pk="${ix}" aria-pressed="${picked.has(ix)}">${esc(i.n)}</button>`).join('')}</div></div>
+  <div><div class="sec">무엇을 했나요? (여러 개 선택)</div><div class="picks" id="picks">${prof.items.map((i,ix)=>({i,ix})).sort((a,b)=>(a.i.iv||1e9)-(b.i.iv||1e9)).map(({i,ix})=>`<button type="button" class="pk${picked.has(ix)?' on':''}" data-pk="${ix}" aria-pressed="${picked.has(ix)}">${esc(i.n)}</button>`).join('')}</div></div>
   <label>그 밖의 작업 (선택)<input name="etc" placeholder="예: 와이퍼 교체, 타이어 4개"></label>
   <label>메모 (선택)<input name="note" placeholder="예: 필터 같이, 트릿먼트"></label>
   <button class="b p" type="submit">기록 저장</button></form>`);
@@ -453,12 +492,14 @@ function carSheet(edit){
   <div class="two"><label>연도<select name="y">${yrs()}</select></label><label>회사<input name="mk" list="mkl" value="${esc(c?c.mk:'')}" placeholder="예: 혼다" required></label></div>
   <datalist id="mkl">${mks.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
   <label>차종<input name="md" list="mdl" value="${esc(c?c.md:'')}" placeholder="예: CR-V" required></label>
-  <datalist id="mdl">${mks.flatMap(m=>Object.keys(DB[m])).map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
+  <datalist id="mdl"></datalist>
   <label>현재 주행거리 (마일)<input name="miles" inputmode="numeric" value="${c&&prof.miles!=null?fmt(prof.miles):''}"></label>
   <div class="btns"><button class="b p" type="submit">${edit?'저장':'차고에 추가'}</button>${edit&&cars.length>1?'<button class="b del" type="button" data-act="cardel">이 차 삭제</button>':''}</div></form>`);
   sheet.querySelector('[name=y]').value=c?c.y:2019;
+  const fillMd=()=>{const v=sheet.querySelector('[name=mk]').value;const k=findMk(v)||Object.keys(DB).find(x=>x===v.trim());const ms=k?Object.keys(DB[k]):Object.values(DB).flatMap(o=>Object.keys(o));$('mdl').innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join('')};
+  fillMd();sheet.querySelector('[name=mk]').addEventListener('input',fillMd);
   $('cf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),g=k=>String(f.get(k)||'').trim();
-    const v={y:+g('y'),mk:g('mk'),md:g('md'),nick:g('nick')},miles=num(g('miles'));
+    const v={y:+g('y'),mk:findMk(g('mk'))||g('mk'),md:g('md'),nick:g('nick')},miles=num(g('miles'));
     if(edit){Object.assign(c,v);if(miles!=null)prof.miles=miles;save();saveCars();closeSheet();render();toast('저장했어요')}
     else{const n={id:uid('c'),...v};cars.push(n);const p=build(n.y,n.mk,n.md);p.miles=miles;ST.set('maint:car:'+n.id,fixProf(p));closeSheet();select(n.id);touch();toast('차고에 추가했어요')}};
 }
